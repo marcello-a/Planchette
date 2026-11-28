@@ -81,6 +81,11 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
   64 KB pad about 1.1 ms instead of 143 ms, and the margin and the code bar about 1.3 ms instead of
   36 ms. The pad looks and works exactly as before.
 
+### Fixed
+- **Closing the notepad gives the keyboard back to the terminal.** ⌘J, the tab bar's button
+  or Close in the pad's menu closed the pad while it had the keyboard, and the next keys went
+  nowhere until you clicked into the terminal. The terminal now has the keyboard again at once.
+
 ## [0.2.56] — 2026-11-27
 
 ### Added
