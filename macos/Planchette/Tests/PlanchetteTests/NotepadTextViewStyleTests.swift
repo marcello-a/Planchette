@@ -9,7 +9,7 @@ final class NotepadTextViewStyleTests: XCTestCase {
     /// The pad's text view and styler, wired as `NotepadEditor.Coordinator` wires them.
     final class Harness: NSObject, NSTextViewDelegate {
         let storage = NSTextStorage()
-        let layout = NSLayoutManager()
+        let layout = NotepadLayoutManager()
         let container = NSTextContainer(containerSize: NSSize(width: 280, height: CGFloat.greatestFiniteMagnitude))
         let textView: NotepadTextView
         let styler = NotepadStyler()
@@ -28,6 +28,7 @@ final class NotepadTextViewStyleTests: XCTestCase {
             textView.isAutomaticTextReplacementEnabled = false
             textView.string = text
             styler.attach(to: storage)
+            layout.styler = styler                                          // as `makeNSView` wires it
             textView.delegate = self
             styler.lookNow = { [unowned self] in self.lookNow() }
             textView.onUnmark = { [unowned self] in self.restyle() }        // as the coordinator wires it
@@ -58,6 +59,28 @@ final class NotepadTextViewStyleTests: XCTestCase {
             textView.breakUndoCoalescing()
         }
 
+        /// Where every glyph is laid out, compared with a fresh layout of the same text and look.
+        func layoutMismatch() -> String? {
+            let copy = NSTextStorage(attributedString: storage)
+            let fresh = NSLayoutManager()
+            let freshContainer = NSTextContainer(containerSize: container.containerSize)
+            copy.addLayoutManager(fresh)
+            fresh.addTextContainer(freshContainer)
+            layout.ensureLayout(for: container)
+            fresh.ensureLayout(for: freshContainer)
+            guard layout.numberOfGlyphs == fresh.numberOfGlyphs else {
+                return "glyphs: \(layout.numberOfGlyphs) vs \(fresh.numberOfGlyphs)"
+            }
+            for index in 0..<layout.numberOfGlyphs {
+                let here = layout.lineFragmentRect(forGlyphAt: index, effectiveRange: nil)
+                let there = fresh.lineFragmentRect(forGlyphAt: index, effectiveRange: nil)
+                if here != there || layout.cgGlyph(at: index) != fresh.cgGlyph(at: index) {
+                    return "glyph \(index): \(here) vs \(there)"
+                }
+            }
+            return nil
+        }
+
         func mismatch() -> String? {
             let reference = NSTextStorage(string: storage.string)
             NotepadStyleTests.OriginalRestyle.apply(to: reference, width: 280, returns: 2)
@@ -81,17 +104,24 @@ final class NotepadTextViewStyleTests: XCTestCase {
                 let at = NotepadStyleTests.boundary(Int.random(in: 0...ns.length, using: &rng), in: ns)
                 let roll = Int.random(in: 0..<10, using: &rng)
                 var what = ""
+                // Where the insertion point must be after the step, from how much the text grew.
+                var caret: ((Int) -> Int)?
+                let before = ns.length          // `ns` may be the storage's own string, which changes
                 switch roll {
                 case 0..<4:
                     let snippet = NotepadStyleTests.snippets.randomElement(using: &rng)!
                     what = "type \(NotepadStyleTests.escaped(snippet)) at \(at)"
                     pad.textView.setSelectedRange(NSRange(location: at, length: 0))
+                    let start = pad.textView.selectedRange().location
                     pad.step { for character in snippet { pad.textView.insertText(String(character), replacementRange: notFound) } }
+                    caret = { start + $0 }
                     done += 1
                 case 4..<6:
                     what = "backspace ×3 at \(at)"
                     pad.textView.setSelectedRange(NSRange(location: at, length: 0))
+                    let start = pad.textView.selectedRange().location     // not inside an emoji
                     pad.step { for _ in 0..<3 { pad.textView.deleteBackward(nil) } }
+                    caret = { start + $0 }
                     done += 1
                 case 6:
                     let range = NotepadStyleTests.randomRange(in: ns, maxLength: 60, using: &rng)
@@ -99,6 +129,7 @@ final class NotepadTextViewStyleTests: XCTestCase {
                     what = "paste over \(range)"
                     pad.textView.setSelectedRange(range)
                     pad.step { pad.textView.insertText(paste, replacementRange: notFound) }
+                    caret = { _ in range.location + (paste as NSString).length }
                     done += 1
                 case 7, 8:
                     guard pad.undo.canUndo else { continue }
@@ -114,9 +145,66 @@ final class NotepadTextViewStyleTests: XCTestCase {
                             + "text: \(NotepadStyleTests.escaped(pad.storage.string))")
                     return
                 }
+                if let caret, pad.textView.selectedRange() != NSRange(location: caret(pad.storage.length - before), length: 0) {
+                    XCTFail("document \(documentIndex), step \(stepIndex) (\(what)): insertion point at "
+                            + "\(pad.textView.selectedRange()), not \(caret(pad.storage.length - before))")
+                    return
+                }
             }
             XCTAssertGreaterThan(done, 20)
         }
+    }
+
+    /// Typing goes where the insertion point is, also on a line with more text below it: the
+    /// styler draws the lines around a key inside the key's own round of editing, and that must
+    /// not move the insertion point to the end of what it drew. The GUI check `notepad.py`
+    /// (markdown) typed "a()" into a block that Return had just closed, and got "a\n```()".
+    func testTypingKeepsTheInsertionPointWhereTheKeyWent() {
+        let pad = Harness("1. one\n\n```swift")
+        let ns = pad.storage.string as NSString
+        pad.textView.setSelectedRange(NSRange(location: ns.length, length: 0))
+        // Return after "```swift", as the coordinator's `newline()` applies it.
+        guard let change = NotepadEditing.newline(at: ns.length, in: pad.storage.string) else {
+            return XCTFail("``` and Return closes the block")
+        }
+        pad.step {
+            XCTAssertTrue(pad.textView.shouldChangeText(in: change.range, replacementString: change.replacement))
+            pad.storage.replaceCharacters(in: change.range, with: NSAttributedString(
+                string: change.replacement, attributes: pad.textView.typingAttributes))
+            pad.textView.didChangeText()
+            pad.textView.setSelectedRange(NSRange(location: change.caret, length: 0))
+        }
+        XCTAssertEqual(pad.storage.string, "1. one\n\n```swift\n\n```")
+        for character in "a()" {
+            pad.step { pad.textView.insertText(String(character), replacementRange: notFound) }
+        }
+        XCTAssertEqual(pad.storage.string, "1. one\n\n```swift\na()\n```")
+        XCTAssertEqual(pad.textView.selectedRange(), NSRange(location: ("1. one\n\n```swift\na()" as NSString).length, length: 0))
+
+        // The same in the middle of plain text: the line below is drawn with the key.
+        let plain = Harness("first\nsecond\nthird")
+        plain.textView.setSelectedRange(NSRange(location: 3, length: 0))
+        for character in "xy" {
+            plain.step { plain.textView.insertText(String(character), replacementRange: notFound) }
+        }
+        XCTAssertEqual(plain.storage.string, "firxyst\nsecond\nthird")
+        XCTAssertEqual(plain.textView.selectedRange(), NSRange(location: 5, length: 0))
+        plain.step { plain.textView.deleteBackward(nil) }
+        plain.step { plain.textView.deleteForward(nil) }
+        XCTAssertEqual(plain.storage.string, "firxt\nsecond\nthird")
+        XCTAssertEqual(plain.textView.selectedRange(), NSRange(location: 4, length: 0))
+        XCTAssertNil(pad.mismatch())
+        XCTAssertNil(plain.mismatch())
+        // What was drawn around the key is laid out again all the same: a fence typed above text
+        // turns every line below it into code, in another font.
+        let fence = Harness("intro\n\nlet x = 1\nlet y = 2\n")
+        fence.textView.setSelectedRange(NSRange(location: 7, length: 0))
+        for character in "```\n" {
+            fence.step { fence.textView.insertText(String(character), replacementRange: notFound) }
+        }
+        XCTAssertEqual(fence.textView.selectedRange(), NSRange(location: 11, length: 0))
+        XCTAssertNil(fence.mismatch())
+        XCTAssertNil(fence.layoutMismatch())
     }
 
     /// An input method's marked text is left as the text view put it in while the composition is

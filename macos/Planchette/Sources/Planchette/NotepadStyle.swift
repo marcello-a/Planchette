@@ -459,10 +459,25 @@ final class NotepadStyler: NSObject, NSTextStorageDelegate {
     /// What the last draw covered — for tests, and to measure.
     private(set) var lastDrawn: NSRange?
 
+    /// The range the edit being processed changed, as the storage reported it before the styler
+    /// drew around it (`willProcessEditing`). What the styler draws there joins the storage's
+    /// `editedRange`, and the text view puts the insertion point at the end of the range its
+    /// layout manager is told was edited — so `NotepadLayoutManager` tells it this one instead.
+    private var characterEdit: NSRange?
+
+    /// The characters' own edit range of the edit being processed, once; nil when the styler did
+    /// not see that edit.
+    func takeCharacterEdit() -> NSRange? {
+        defer { characterEdit = nil }
+        return characterEdit
+    }
+
     func textStorage(_ textStorage: NSTextStorage, willProcessEditing editedMask: NSTextStorageEditActions,
                      range editedRange: NSRange, changeInLength delta: Int) {
         guard !isDrawing else { return }
+        characterEdit = nil
         if editedMask.contains(.editedCharacters) {
+            characterEdit = editedRange
             noteEdit(in: textStorage.string as NSString, range: editedRange, delta: delta)
             // Attributes changed here join the edit that is being processed: no editing round of our own.
             if let look = lookNow?() { draw(look: look, grouped: false) }
@@ -664,5 +679,26 @@ final class NotepadStyler: NSObject, NSTextStorageDelegate {
         guard let storage else { return [] }
         if storage.editedMask.contains(.editedCharacters) { return NotepadCode.blocks(in: storage.string).map(\.range) }
         return NotepadStyle.blockRanges(from: fences, in: storage.string as NSString)
+    }
+}
+
+/// The pad's layout manager: tells the text view which characters an edit changed, not the
+/// wider range the styler drew in the same round of editing. NSTextView puts the insertion point
+/// at the end of the range `processEditing` names as edited, so the whole drawn range (the line
+/// below a key, or everything below a fence) sent every key there. The drawn range is still
+/// laid out again: it stays in `invalidatedRange`.
+final class NotepadLayoutManager: NSLayoutManager {
+    weak var styler: NotepadStyler?
+
+    override func processEditing(for textStorage: NSTextStorage, edited editMask: NSTextStorageEditActions,
+                                 range newCharRange: NSRange, changeInLength delta: Int,
+                                 invalidatedRange invalidatedCharRange: NSRange) {
+        var edited = newCharRange
+        if editMask.contains(.editedCharacters), let characters = styler?.takeCharacterEdit(),
+           characters.location >= newCharRange.location, NSMaxRange(characters) <= NSMaxRange(newCharRange) {
+            edited = characters
+        }
+        super.processEditing(for: textStorage, edited: editMask, range: edited, changeInLength: delta,
+                             invalidatedRange: NSUnionRange(invalidatedCharRange, newCharRange))
     }
 }
