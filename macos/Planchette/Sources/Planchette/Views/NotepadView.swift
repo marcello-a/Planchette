@@ -394,7 +394,8 @@ struct NotepadEditor: NSViewRepresentable {
         // TextKit 1, built by hand: folding a code block needs a layout manager and its delegate.
         let size = scroll.contentSize
         let storage = NSTextStorage()
-        let layout = NSLayoutManager()
+        let layout = NotepadLayoutManager()
+        layout.styler = context.coordinator.styler
         layout.delegate = context.coordinator.folding
         storage.addLayoutManager(layout)
         let container = NSTextContainer(containerSize: NSSize(width: size.width, height: CGFloat.greatestFiniteMagnitude))
