@@ -387,7 +387,10 @@ def several_terminals(inst):
     def title(name):
         return any(e["role"] == "AXStaticText" and e["value"] == f"Notepad — {name}" for e in inst.ax())
 
+    # Since #37 every terminal opens and closes its own pad: bravo's is closed until it is opened.
     inst.click(*center(inst.tab("bravo")["frame"]))
+    check("another terminal keeps its own pad closed", bool(wait_for(lambda: not pad_open(inst), 6)))
+    open_pad(inst)
     check("another terminal shows its own pad", bool(wait_for(lambda: title("bravo"), 6)))
     shown = bool(wait_for(lambda: placeholder_shown(inst), 4))
     win = inst.window()
@@ -415,6 +418,7 @@ def several_terminals(inst):
     inst.click(*center(inst.button("Split Right")))
     wait_for(lambda: inst.shape()[1].startswith("row(bravo,new1"), 8)
     time.sleep(1.5)
+    open_pad(inst)      # the new pane's own pad, closed like every new terminal's
     check("the pad follows the pane that has the keyboard: the new pane's pad is empty",
           bool(wait_for(lambda: placeholder_shown(inst), 6)))
 

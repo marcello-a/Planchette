@@ -111,7 +111,7 @@ struct NotepadPanel: View {
                 Label(L10n.t(.notepadHistory), systemImage: "clock.arrow.circlepath")
             }
             Divider()
-            Button { appState.notepad.setOpen(false, for: session.id) } label: {
+            Button { appState.closeNotepad(for: session.id) } label: {
                 Label(L10n.t(.notepadClose), systemImage: "xmark")
             }
         } label: {

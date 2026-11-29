@@ -254,13 +254,24 @@ final class AppState: ObservableObject {
     /// of the one the key window shows (⌘J, the hint).
     func toggleNotepad(for id: UUID? = nil) {
         guard let id = id ?? keyTerminalID() else { return }
-        let opening = !notepad.isOpen(for: id)
-        notepadWantsKeyboard = opening
-        if opening {
-            Telemetry.count(.notepadOpened)
-            completeHint(.notepad)      // used: it needs no introduction any more
+        guard !notepad.isOpen(for: id) else { return closeNotepad(for: id) }
+        notepadWantsKeyboard = true
+        Telemetry.count(.notepadOpened)
+        completeHint(.notepad)      // used: it needs no introduction any more
+        notepad.setOpen(true, for: id)
+    }
+
+    /// Close one terminal's pad (⌘J, the tab bar's button, the pad's own Close). A pad that had
+    /// the keyboard hands it to its terminal: the text view leaves the window, and without this
+    /// the window kept no first responder, so the next keys went nowhere.
+    func closeNotepad(for id: UUID) {
+        notepadWantsKeyboard = false
+        let terminal = surfaceView(of: id)
+        let padHadKeyboard = terminal?.window?.firstResponder is NotepadTextView
+        notepad.setOpen(false, for: id)
+        if padHadKeyboard, let terminal, let window = terminal.window {
+            window.makeFirstResponder(terminal)
         }
-        notepad.setOpen(opening, for: id)
     }
 
     /// The terminal the key window shows: the active one of its selected project.

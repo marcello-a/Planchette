@@ -1025,7 +1025,8 @@ def switch_projects(inst):
     ok, shape = inst.wait_shape(["row(column(alpha,delta),new1)", "bravo", "charlie"])
     check("a split to leave", ok, shape)
     before = inst.shape()
-    zulu = inst.find(role="AXButton", contains="zulu, work/zulu")
+    # Since #34 a project of one terminal is one row, under the project's name.
+    zulu = inst.find(role="AXButton", contains="zulu-project") or inst.find(contains="zulu-project")
     check("the other project's terminal is in the sidebar", bool(zulu))
     if zulu:
         inst.click(*center(zulu[0]))
