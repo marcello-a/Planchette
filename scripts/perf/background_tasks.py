@@ -7,8 +7,9 @@ shells (`sleep 45`, `sleep 90`) and an agent (25 s). Its hooks reach the instanc
 repository's own hook script, exactly as an installed one would.
 
 Three views of the same moment:
-  footer   what Claude Code itself prints under its prompt ("2 shells") - the truth. It counts
-           shells only; a background agent is listed in a panel below it instead.
+  footer   what Claude Code itself prints under its prompt - the truth. With shells only it says
+           "2 shells"; once an agent runs beside them, newer versions say "3 background tasks"
+           (shells and agents together) and list the agent in a panel below.
   app      what Planchette reports for the terminal: `session.get` -> `background_tasks`
            (the sidebar badge is drawn from the same list)
   picture  a screenshot of the window in `<scratch>/shots`, for a person to look at
@@ -18,7 +19,7 @@ one ended. Run it through with_displays.sh, like the other GUI scripts.
 """
 import json, os, re, signal, socket, subprocess, sys, time, shutil
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from perf_common import REPO, FocusGuard, UserFilesGuard, scratch_root, tool
+from perf_common import REPO, RESOURCES, FocusGuard, UserFilesGuard, scratch_root, tool
 label, binary = sys.argv[1], sys.argv[2]
 root = scratch_root(sys.argv[3])
 binary = os.path.abspath(binary)   # the instance is started with cwd=/, so a relative path would not be found
@@ -69,7 +70,7 @@ json.dump({"autoUpdateCheck": False, "aiEnabled": False, "language": "en", "dura
   "windows": [{"id": "00000000-0000-0000-0000-0000000000a1", "groupIDs": [G], "selectedGroupID": G, "folders": [], "showsProjectOverview": False}]},
   open(f"{state_dir}/state.json", "w"))
 env = {k: v for k, v in os.environ.items() if not k.startswith("PLANCHETTE_")}
-env.update(PLANCHETTE_STATE_DIR=state_dir, GHOSTTY_RESOURCES_DIR=f"{REPO}/vendor/ghostty/zig-out/share/ghostty")
+env.update(PLANCHETTE_STATE_DIR=state_dir, GHOSTTY_RESOURCES_DIR=RESOURCES)
 app = subprocess.Popen([binary], env=env, stdout=open(f"{root}/app.log", "w"), stderr=subprocess.STDOUT, cwd="/")
 focus_guard.start(app.pid)
 sockpath = None
@@ -91,10 +92,20 @@ def screen():
     return r["result"]["text"] if r.get("ok") else ""
 
 
-def footer_shells(text):
-    """What Claude itself prints in its footer: "2 shells" -> 2, nothing -> 0."""
+def footer_tasks(text):
+    """What Claude itself prints in its footer: "2 shells" -> (2, "shells"),
+    "3 background tasks" -> (3, "tasks"), nothing -> (0, None)."""
     m = re.search(r"(\d+) shells?\b", text)
-    return int(m.group(1)) if m else 0
+    if m:
+        return int(m.group(1)), "shells"
+    m = re.search(r"(\d+) background tasks?\b", text)
+    return (int(m.group(1)), "tasks") if m else (0, None)
+
+
+def footer_matches(footer, shells, agents):
+    """Does the footer count what runs? "N shells" counts the shells, "N background tasks" all."""
+    count, kind = footer
+    return count == (shells + agents if kind == "tasks" else shells)
 
 
 def idle(text):
@@ -152,20 +163,20 @@ try:
     for token, shells, agents in plan:
         prompt(token)
         time.sleep(7)
-        footer, said = footer_shells(screen()), app_tasks()
-        print(f"[{label}] after {token}: Claude's footer says {footer} shell(s); app says {said[0]} shell(s), {said[1]} agent(s)"
+        footer, said = footer_tasks(screen()), app_tasks()
+        print(f"[{label}] after {token}: Claude's footer says {footer[0]} {footer[1] or 'tasks'}; app says {said[0]} shell(s), {said[1]} agent(s)"
               f"   (expected {shells} and {agents})", flush=True)
-        results.append((f"{token}: footer {shells} shell(s)", footer == shells))
+        results.append((f"{token}: footer counts {shells} shell(s), {agents} agent(s)", footer_matches(footer, shells, agents)))
         results.append((f"{token}: app {shells} shell(s), {agents} agent(s)", said == (shells, agents)))
         print(f"[{label}]   picture: {shot(f'after-{token}')}", flush=True)
     # now let them end on their own: the agent first, then the 45 s shell, then the 90 s one
     last = None; trace = []
     end = time.time() + 110
     while time.time() < end:
-        footer, said = footer_shells(screen()), app_tasks()
+        footer, said = footer_tasks(screen())[0], app_tasks()
         if (footer, said) != last:
             trace.append((round(time.time() - t0, 1), footer, said)); last = (footer, said)
-            print(f"[{label}]   t={trace[-1][0]:5.1f}s  footer {footer} shell(s); app {said[0]} shell(s), {said[1]} agent(s)", flush=True)
+            print(f"[{label}]   t={trace[-1][0]:5.1f}s  footer {footer} task(s); app {said[0]} shell(s), {said[1]} agent(s)", flush=True)
             if sum(said) == 1 and len(trace) > 3: print(f"[{label}]   picture: {shot('one-left')}", flush=True)
         if footer == 0 and said == (0, 0): break
         time.sleep(0.7)

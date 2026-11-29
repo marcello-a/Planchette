@@ -266,12 +266,7 @@ final class AppState: ObservableObject {
     /// the window kept no first responder, so the next keys went nowhere.
     func closeNotepad(for id: UUID) {
         notepadWantsKeyboard = false
-        let terminal = surfaceView(of: id)
-        let padHadKeyboard = terminal?.window?.firstResponder is NotepadTextView
-        notepad.setOpen(false, for: id)
-        if padHadKeyboard, let terminal, let window = terminal.window {
-            window.makeFirstResponder(terminal)
-        }
+        NotepadKeyboard.close(handingTo: surfaceView(of: id)) { notepad.setOpen(false, for: id) }
     }
 
     /// The terminal the key window shows: the active one of its selected project.

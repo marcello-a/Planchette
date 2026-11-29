@@ -10,7 +10,7 @@ prompt that was really submitted shows up there with its text.
 """
 import json, os, signal, socket, subprocess, sys, time, shutil
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from perf_common import REPO, UserFilesGuard, scratch_root
+from perf_common import REPO, RESOURCES, UserFilesGuard, scratch_root
 label, binary, mode = sys.argv[1], sys.argv[2], sys.argv[4]
 root = scratch_root(sys.argv[3])
 binary = os.path.abspath(binary)   # the instance is started with cwd=/, so a relative path would not be found
@@ -72,7 +72,7 @@ json.dump({"autoUpdateCheck": False, "aiEnabled": False, "language": "en", "dura
   "windows": [{"id": "00000000-0000-0000-0000-0000000000a1", "groupIDs": [G], "selectedGroupID": G, "folders": [], "showsProjectOverview": False}]},
   open(f"{state_dir}/state.json", "w"))
 env = {k: v for k, v in os.environ.items() if not k.startswith("PLANCHETTE_")}
-env.update(PLANCHETTE_STATE_DIR=state_dir, GHOSTTY_RESOURCES_DIR=f"{REPO}/vendor/ghostty/zig-out/share/ghostty")
+env.update(PLANCHETTE_STATE_DIR=state_dir, GHOSTTY_RESOURCES_DIR=RESOURCES)
 FRONT_BEFORE_LAUNCH = subprocess.run(["osascript", "-e", 'tell application "System Events" to get unix id of first process whose frontmost is true'],
                                      capture_output=True, text=True).stdout.strip()
 app = subprocess.Popen([binary], env=env, stdout=open(f"{root}/app.log", "w"), stderr=subprocess.STDOUT, cwd="/")
