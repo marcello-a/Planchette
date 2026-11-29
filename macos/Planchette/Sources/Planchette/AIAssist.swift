@@ -75,15 +75,8 @@ final class AIAssist {
         Self.workQueue.async { Self.summarizedStamps[id] = nil }
     }
 
-    /// What a waiting summary run reads.
-    private struct SummaryJob: Sendable {
-        let transcriptPath: String
-        let cwd: String
-        let force: Bool
-    }
-
     /// The terminals with a summary run waiting on `workQueue`, and what it will read.
-    nonisolated private static let queued = OSAllocatedUnfairLock<[UUID: SummaryJob]>(initialState: [:])
+    nonisolated private static let queued = OSAllocatedUnfairLock<SummaryWaitlist>(initialState: SummaryWaitlist())
 
     /// The transcript stamp of each terminal's last summary. Touched only on `workQueue`.
     nonisolated(unsafe) private static var summarizedStamps: [UUID: String] = [:]
@@ -103,27 +96,14 @@ final class AIAssist {
         guard let appState, appState.aiEnabled else { return }
         guard let session = appState.sessions[id], let transcriptPath = session.transcriptPath else { return }
         if !force, let last = lastRun[id], Date().timeIntervalSince(last) < minInterval { return }
-        // One waiting run per terminal: with many agents the serial queue can fall
-        // behind, and a second run queued for the same terminal would only summarize
-        // the same transcript again. A request for a terminal that is already waiting
-        // hands its inputs to that run (after `/clear` the transcript is another
-        // file). A run that has started takes its terminal off, so a turn that ends
-        // meanwhile still gets its own.
+        // One waiting run per terminal (`SummaryWaitlist`).
         let job = SummaryJob(transcriptPath: transcriptPath, cwd: session.currentDirectory, force: force)
-        let isNew = Self.queued.withLock { jobs -> Bool in
-            if let waiting = jobs[id] {
-                jobs[id] = SummaryJob(transcriptPath: job.transcriptPath, cwd: job.cwd,
-                                      force: job.force || waiting.force)
-                return false
-            }
-            jobs[id] = job
-            return true
-        }
+        let isNew = Self.queued.withLock { $0.add(job, for: id) }
         lastRun[id] = Date()
         guard isNew else { return }
 
         Self.workQueue.async { [weak appState] in
-            guard let job = Self.queued.withLock({ $0.removeValue(forKey: id) }) else { return }
+            guard let job = Self.queued.withLock({ $0.take(id) }) else { return }
             let transcriptPath = job.transcriptPath, cwd = job.cwd, force = job.force
             // A run is a whole `claude` process: never one for a transcript that has not
             // changed since the last summary of this terminal, and none while the runs
@@ -370,6 +350,39 @@ final class AIAssist {
         return (
             result.stdoutString, result.status != 0, result.status,
             String(decoding: result.stderr.prefix(16 * 1024), as: UTF8.self), false)
+    }
+}
+
+/// What a waiting summary run reads.
+struct SummaryJob: Sendable, Equatable {
+    let transcriptPath: String
+    let cwd: String
+    let force: Bool
+}
+
+/// The summary runs waiting on the serial queue: at most one for each terminal. With many
+/// agents the queue can fall behind, and a second run for the same terminal would only
+/// summarize the same transcript again. A request for a terminal that already waits hands its
+/// inputs to that run (after `/clear` the transcript is another file) and keeps a `force`.
+/// A run that has started takes its terminal off (`take`), so a turn that ends meanwhile still
+/// gets its own. Pure, unit-tested.
+struct SummaryWaitlist: Sendable {
+    private var jobs: [UUID: SummaryJob] = [:]
+
+    /// True when this is a new run to schedule; false when it joined the one already waiting.
+    mutating func add(_ job: SummaryJob, for id: UUID) -> Bool {
+        if let waiting = jobs[id] {
+            jobs[id] = SummaryJob(transcriptPath: job.transcriptPath, cwd: job.cwd,
+                                  force: job.force || waiting.force)
+            return false
+        }
+        jobs[id] = job
+        return true
+    }
+
+    /// The run that starts now: what it reads, and the terminal is no longer waiting.
+    mutating func take(_ id: UUID) -> SummaryJob? {
+        jobs.removeValue(forKey: id)
     }
 }
 

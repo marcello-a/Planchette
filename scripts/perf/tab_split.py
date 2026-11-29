@@ -328,6 +328,15 @@ class Instance:
                 return e
         return None
 
+    def mid_turn(self, name):
+        """Make a terminal's Claude look busy: a hook says a prompt went in. Closing asks first only
+        then (#55); an idle shell closes at once. True once the app shows the terminal running."""
+        sid = next(s for s, n in self.names().items() if n == name)
+        self.api({"planchette_session": sid, "agent": "claude",
+                  "event": {"hook_event_name": "UserPromptSubmit", "session_id": f"perf-{name}"}})
+        return wait_for(lambda: any(s["id"].lower() == sid.lower() and s["state"] == "running"
+                                    for s in self.sessions()), 6)
+
 
     def content(self):
         """The area under the tab bar, where the tab in front is drawn."""
@@ -346,8 +355,9 @@ class Instance:
         bar_bottom = self.bar_bottom(elements)
         out = []
         for close in elements:
+            # A pane's close button is 16 pt; the 8 pt one is a sidebar row's, shown under the mouse.
             if not (close["role"] == "AXButton" and close["desc"] == "Close" and close["y"] >= bar_bottom
-                    and close["x"] > win["x"] + 250):
+                    and close["x"] > win["x"] + 250 and close["w"] >= 12):
                 continue
             around = [e for e in elements if e["role"] == "AXGroup" and e["w"] > 80 and e["h"] > 80
                       and e["x"] <= close["x"] and close["x"] + close["w"] <= e["x"] + e["w"]
@@ -550,7 +560,8 @@ def tabs_basic(inst):
     inst.click(bravo["x"] + bravo["w"] - 28, bravo["y"] + 2)                # top right, between name and close
     check("a click in a corner of a tab opens it", wait_for(lambda: inst.active() == "bravo", 6), inst.active())
 
-    # 3. the close button asks first
+    # 3. the close button asks first while Claude is mid-turn in the tab (#55)
+    check("a hook puts delta mid-turn", inst.mid_turn("delta"))
     delta = inst.tab("delta")
     inst.click(*center(delta["close"]))
     cancel = wait_for(lambda: inst.alert_button("Cancel"), 6)
@@ -586,13 +597,14 @@ def tabs_basic(inst):
     check("the items to the left is live", left is not None and left["enabled"])
     inst.key("escape")
     time.sleep(0.6)
+    check("a hook puts charlie mid-turn", inst.mid_turn("charlie"))
     alpha = inst.tab("alpha")["frame"]
     inst.rclick(alpha["x"] + 20, alpha["y"] + 10)
     right = wait_for(lambda: inst.menu_item("Close Tabs to the Right"), 5)
     if right:
         inst.click(*center(right))
         confirm = wait_for(lambda: inst.alert_button("Close"), 6)
-        check("closing the tabs to the right asks first", bool(confirm))
+        check("closing the tabs to the right asks first while one is mid-turn", bool(confirm))
         if confirm:
             inst.click(*center(confirm))
         ok, shape = inst.wait_shape(["alpha"])
@@ -990,20 +1002,18 @@ def panes_focus_close(inst):
     inst.click(other["title"][0] + 40, other["title"][1])
     check("a click on a pane's title bar selects it", wait_for(lambda: inst.active() != "alpha", 5), inst.active())
 
-    # closing a pane: asks, then the others stay together
+    # closing a pane with a plain shell: no question (#55), the others stay together
     inst.shot("pane-before-close")
     victim = inst.pane("alpha")
     inst.click(*center(victim["close"]))
-    close = wait_for(lambda: inst.alert_button("Close"), 6)
-    check("a pane's close button asks first", bool(close))
-    if close:
-        inst.click(*center(close))
     ok, shape = inst.wait_shape(["column(new1,new2)", "bravo", "charlie", "delta"])
+    check("a pane with a plain shell closes without a question", ok and not inst.alert_button("Close"), shape)
     check("closing a pane leaves the rest of its tab", ok, shape)
     check("the keyboard moved to a pane of the same tab", inst.active() in ("new1", "new2"), inst.active())
     inst.shot("pane-after-close")
 
-    # closing a whole split tab from its tab: one question, both panes
+    # closing a whole split tab from its tab: one question for both panes, while one is mid-turn
+    check("a hook puts new1 mid-turn", inst.mid_turn("new1"))
     tab = inst.tab_buttons()[0]
     inst.click(*center(tab["close"]))
     close = wait_for(lambda: inst.alert_button("Close"), 6)

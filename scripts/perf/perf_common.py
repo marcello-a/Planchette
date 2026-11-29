@@ -13,9 +13,15 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 # libghostty looks its resources up here when the app is not a packaged .app (AGENTS.md).
-# A downloaded GhosttyKit (macOS 27, CONTRIBUTING.md) comes without them: point GHOSTTY_RESOURCES_DIR
-# at an installed Planchette.app's Contents/Resources/ghostty instead.
-RESOURCES = os.environ.get("GHOSTTY_RESOURCES_DIR") or os.path.join(REPO, "vendor", "ghostty", "zig-out", "share", "ghostty")
+# A downloaded GhosttyKit (macOS 27, CONTRIBUTING.md) comes without them: then an installed
+# Planchette.app's Contents/Resources/ghostty is used (only read, never started), or point
+# GHOSTTY_RESOURCES_DIR somewhere. Without them the terminals have no terminfo: `clear` fails
+# ("'xterm-ghostty': unknown terminal type") and zsh redraws a resized terminal over its text.
+INSTALLED_RESOURCES = "/Applications/Planchette.app/Contents/Resources/ghostty"
+RESOURCES = os.environ.get("GHOSTTY_RESOURCES_DIR") or next(
+    (path for path in (os.path.join(REPO, "vendor", "ghostty", "zig-out", "share", "ghostty"), INSTALLED_RESOURCES)
+     if os.path.isdir(path)),
+    os.path.join(REPO, "vendor", "ghostty", "zig-out", "share", "ghostty"))
 HOME = os.path.expanduser("~")
 
 

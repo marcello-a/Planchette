@@ -2906,6 +2906,28 @@ final class IDEResolveTests: XCTestCase {
             IDEs.xcodeTarget(in: dir.path), dir.appendingPathComponent("Package.swift").path)
         XCTAssertEqual(IDEs.target(directory: dir.path, for: ide("PhpStorm")), dir.path)
     }
+
+    func testXcodeGetsTheWorkspaceThenTheProjectThenThePackage() throws {
+        let dir = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("planchette-xcode-\(UUID().uuidString)")
+        let fm = FileManager.default
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        XCTAssertNil(IDEs.xcodeTarget(in: dir.path), "nothing for Xcode: no target")
+        try "".write(to: dir.appendingPathComponent("Package.swift"), atomically: true, encoding: .utf8)
+        try fm.createDirectory(at: dir.appendingPathComponent("App.xcodeproj"), withIntermediateDirectories: true)
+        XCTAssertEqual(IDEs.xcodeTarget(in: dir.path), dir.appendingPathComponent("App.xcodeproj").path)
+        try fm.createDirectory(at: dir.appendingPathComponent("App.xcworkspace"), withIntermediateDirectories: true)
+        XCTAssertEqual(IDEs.xcodeTarget(in: dir.path), dir.appendingPathComponent("App.xcworkspace").path)
+    }
+
+    func testTheCachedInstalledIDEsAreTheFreshList() {
+        let fresh = IDEs.installed().map(\.bundleID)
+        let now = Date()
+        XCTAssertEqual(IDEs.installed(maxAge: 60, now: now).map(\.bundleID), fresh, "within maxAge: the cached list")
+        XCTAssertEqual(IDEs.installed(maxAge: 60, now: now.addingTimeInterval(3600)).map(\.bundleID), fresh,
+                       "older than maxAge: asked again")
+    }
 }
 
 final class DevServerURLTests: XCTestCase {

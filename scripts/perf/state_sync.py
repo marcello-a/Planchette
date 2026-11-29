@@ -29,7 +29,7 @@ screen is read every 1.5 s with the app in front and every 6 s behind, and a bol
 """
 import hashlib, json, os, re, shutil, signal, socket, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from perf_common import REPO, FocusGuard, UserFilesGuard, scratch_root
+from perf_common import REPO, RESOURCES, FocusGuard, UserFilesGuard, scratch_root
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 G, S = "11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"
@@ -74,7 +74,7 @@ class Instance:
               "windows": [{"id": "00000000-0000-0000-0000-0000000000a1", "groupIDs": [G], "selectedGroupID": G, "folders": [], "showsProjectOverview": False}]},
               open(f"{self.state_dir}/state.json", "w"))
             env = {k: v for k, v in os.environ.items() if not k.startswith("PLANCHETTE_")}
-            env.update(PLANCHETTE_STATE_DIR=self.state_dir, GHOSTTY_RESOURCES_DIR=f"{REPO}/vendor/ghostty/zig-out/share/ghostty",
+            env.update(PLANCHETTE_STATE_DIR=self.state_dir, GHOSTTY_RESOURCES_DIR=RESOURCES,
                        ZDOTDIR=zdot, HISTFILE="/dev/null")
             self.app = subprocess.Popen([binary], env=env, stdout=open(f"{root}/app.log", "w"), stderr=subprocess.STDOUT, cwd="/")
             self.focus_guard.start(self.app.pid)

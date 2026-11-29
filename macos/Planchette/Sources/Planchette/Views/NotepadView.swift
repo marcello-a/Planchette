@@ -951,6 +951,21 @@ struct NotepadEditor: NSViewRepresentable {
     }
 }
 
+/// Where the keyboard goes when a pad closes (`AppState.closeNotepad`).
+@MainActor
+enum NotepadKeyboard {
+    /// Run `close`, which takes the pad off screen. A pad that had the keyboard hands it to
+    /// `terminal`: its text view leaves the window, which then keeps no first responder, so the
+    /// next keys would go nowhere. A keyboard somewhere else stays where it is.
+    static func close(handingTo terminal: NSView?, _ close: () -> Void) {
+        let padHadKeyboard = terminal?.window?.firstResponder is NotepadTextView
+        close()
+        if padHadKeyboard, let terminal, let window = terminal.window {
+            window.makeFirstResponder(terminal)
+        }
+    }
+}
+
 /// The text view: ⌘↩ loads the current line and presses Return, Return and Tab go to the pad's
 /// Markdown rules first, and it says when it has the keyboard (see `AppState.notepadEditing`). It
 /// draws the box behind code blocks and the label of a folded one.

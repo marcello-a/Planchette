@@ -8,7 +8,7 @@ Counts the unix-socket descriptors of the app (lsof -U) while:
 """
 import json, os, signal, socket, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from perf_common import REPO, FocusGuard, UserFilesGuard, scratch_root, tool
+from perf_common import RESOURCES, FocusGuard, UserFilesGuard, scratch_root, tool
 label, binary = sys.argv[1], sys.argv[2]
 root = scratch_root(sys.argv[3])
 binary = os.path.abspath(binary)   # the instance is started with cwd=/, so a relative path would not be found
@@ -23,7 +23,7 @@ json.dump({"autoUpdateCheck": False, "aiEnabled": False, "durableTerminals": Fal
   "windows": [{"id": "00000000-0000-0000-0000-0000000000a1", "groupIDs": [G], "selectedGroupID": G, "folders": [], "showsProjectOverview": False}]},
   open(f"{state_dir}/state.json", "w"))
 env = {k: v for k, v in os.environ.items() if not k.startswith("PLANCHETTE_")}
-env.update(PLANCHETTE_STATE_DIR=state_dir, GHOSTTY_RESOURCES_DIR=f"{REPO}/vendor/ghostty/zig-out/share/ghostty")
+env.update(PLANCHETTE_STATE_DIR=state_dir, GHOSTTY_RESOURCES_DIR=RESOURCES)
 app = subprocess.Popen([binary], env=env, stdout=open(f"{root}/app.log", "w"), stderr=subprocess.STDOUT, cwd="/")
 focus_guard.start(app.pid)
 sock = None
