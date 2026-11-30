@@ -48,7 +48,12 @@ enum ReviewSkill {
 
     /// The bundled default: the app's resources, or the repository in a dev run.
     static var bundledFolder: URL? {
-        if let resources = Bundle.main.resourceURL?.appendingPathComponent("skills/\(name)", isDirectory: true),
+        #if os(Linux)
+        let resourceRoot = LinuxBundle.resources
+        #else
+        let resourceRoot = Bundle.main.resourceURL
+        #endif
+        if let resources = resourceRoot?.appendingPathComponent("skills/\(name)", isDirectory: true),
            FileManager.default.fileExists(atPath: resources.appendingPathComponent("SKILL.md").path) {
             return resources
         }

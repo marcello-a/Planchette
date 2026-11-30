@@ -14,6 +14,11 @@ name: Build & Release
 # A push that carries only chore, docs, test, style or refactor is a build and
 # nothing more; `[skip release]` in the head commit's message opts a push out.
 # Releasing locally still works too: `scripts/release.sh` (reads the same VERSION).
+#
+# A published release then gets the Linux tarballs (linux-release, x86_64 and
+# aarch64), built from the release's tag and attached with a .sha256 each. They are
+# added after the macOS assets and leave them, and SHA256SUMS, untouched: the
+# updater picks its files by name (UpdateService `asset(named:)`).
 
 on:
   push:
@@ -36,6 +41,8 @@ jobs:
     # macos-15 ships a recent macOS SDK; ghostty v1.3.1 needs CoreVideo symbols
     # (e.g. kCVPixelFormatType_30RGB_r210) absent from the older 14.x SDK.
     runs-on: macos-15
+    outputs:
+      tag: ${{ steps.published.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -98,3 +105,62 @@ jobs:
           # show "What's new" in the update dialog (ReleaseNotes.swift). A generic
           # "Automated release 0.2.32" left every updating user with nothing to read.
           sh scripts/auto-release.sh
+
+      # What linux-release attaches to. Published means: the tag of VERSION (which
+      # auto-release.sh may have just bumped) points at HEAD and GitHub has a release
+      # for it. A run that released nothing — no feat/fix/perf, another run took over —
+      # leaves the tag empty, and linux-release does not run.
+      - name: Which release did this run publish?
+        id: published
+        if: steps.ask.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          TAG="v$(tr -d '[:space:]' < VERSION)"
+          git fetch -q --tags origin
+          if [ "$(git rev-parse -q --verify "refs/tags/$TAG^{commit}" || true)" = "$(git rev-parse HEAD)" ] \
+             && gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "→ released $TAG: the Linux tarballs follow"
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          fi
+
+  linux-release:
+    # The Linux preview (linux/README.md), built from the tag the release job just
+    # published, one tarball per architecture.
+    needs: build-release
+    if: needs.build-release.outputs.tag != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    container: swift:6.2-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build-release.outputs.tag }}
+
+      - name: Install GTK 4, VTE and gh
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            libgtk-4-dev libvte-2.91-gtk4-dev pkg-config imagemagick gh
+
+      - name: Test the shared logic on Linux
+        run: cd linux && ./scripts/link-shared.sh && swift test
+
+      - name: Package
+        run: bash linux/scripts/package.sh
+
+      - name: The packaged app starts
+        run: linux/dist/planchette-*/bin/planchette-app --version
+
+      # --clobber: a rerun of a failed upload replaces what the first try left.
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ needs.build-release.outputs.tag }}" \
+            linux/dist/*.tar.gz linux/dist/*.tar.gz.sha256 \
+            --clobber --repo "${{ github.repository }}"

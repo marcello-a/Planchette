@@ -99,6 +99,13 @@ groups terminals by project. See [README.md](README.md) and
 | `Localization.swift` | `LKey`, `L10n`, 7 language tables, `AppLanguage`, `AppAppearance` |
 | `Views/` | `SidebarView` (+ bottom bar), `ProjectPanelSettings` (Settings → Project panel: three pages, the detail level and the tag editor), `MergedProjectRow` (a project of one terminal as one row — the sidebar's and the settings demo's; its rules are in `SidebarDetails`: `merges`, `showsBranch`, `showsPath`, `SidebarDetailLevel`), `TerminalAreaView`, `FolderOverviewView` (a folder's page), `InboxView`, `QuickSwitcherView`, `SearchShortcutSetting` (the search's shortcut row in Settings → Shortcuts), `ShortcutSettings` (Settings → Shortcuts: every key of the app, the menu keys changeable), `TabSettings` (Settings → Tabs), `NotepadView` (the pad: text view on TextKit 1 with the folding layout delegate, margin buttons, ⋯ menu, code bar, drag handle), `NotepadHistoryView` (the history popover), `SplitTabView` (the tab in front: split tree, pane title bars, drop zones), `TerminalAreaView` (tab bar, drag and drop between tabs, the split buttons), `TerminalFindBar` (⌘F over a terminal), `JiraPanel` (the Jira panel right of the pad: query sections, ticket cards, the query editor, and the account rows of Settings), `ProjectGradient` (the wash behind a project's header), `ProjectColorSettings` (Settings → General → Project color), `WheelToHorizontalScroll` (a vertical wheel scrolls the tab bar), `FeatureHintView` (the hint card with its looping GIF, `.featureHint(_:)`), `OnboardingViews` (the welcome screen, the durable terminals card and its prompt after an update), `ReleaseNotesView` (the update dialog's expandable list), `TagViews`, `HelpView`, `StateIcon` (pixel sprites), `ReviewsPanel` (the Reviews mode of the right panel: rows, checkout picker, findings), `AttentionPanel` (the notifications mode, and `PanelRow` — the one row both modes draw) |
 
+**Linux.** `linux/` builds a GTK 4 frontend from the same logic files (`linux/README.md`):
+every file listed in `linux/shared-sources.txt` is compiled on Linux too. A change to one of
+them must build on both — `swift build` here and `linux/scripts/build.sh` (Docker or OrbStack
+on a Mac); `linux/scripts/build.sh swift test` runs the shared tests there. A macOS-only call
+in a shared file gets an `#if os(Linux)` branch or a stand-in in
+`linux/Sources/PlanchetteLinux/Platform`; never an `import AppKit` without `#if canImport`.
+
 The socket API and the `planchette` CLI have their own manual:
 [docs/API.md](docs/API.md). It is the contract other programs read, so a command
 or a response field that changes has to change there in the same commit.

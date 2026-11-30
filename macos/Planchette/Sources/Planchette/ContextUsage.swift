@@ -230,7 +230,7 @@ enum JSONLines {
             needle.withUnsafeBytes { pattern in
                 var position = 0
                 while position <= count - needle.count,
-                      let hit = memmem(base + position, count - position, pattern.baseAddress, needle.count) {
+                      let hit = memmem(base + position, count - position, pattern.baseAddress!, needle.count) {
                     let offset = base.distance(to: UnsafeRawPointer(hit))
                     hits.append(offset)
                     position = offset + needle.count

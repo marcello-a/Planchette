@@ -1330,16 +1330,4 @@ extension AppState {
         guard let windowID = WindowRegistry.shared.keyWindowID() ?? windows.first?.id else { return }
         openPreset(preset, inWindow: windowID)
     }
-
-    /// Add a terminal to an existing group, in that group's folder.
-    func addTerminalToGroup(_ groupID: UUID) {
-        guard let group = groups.first(where: { $0.id == groupID }) else { return }
-        // Use the folder of an existing session in the group, else the group name.
-        let dir = sessions(in: group).first?.currentDirectory
-            ?? sessions(in: group).first?.workingDirectory
-            ?? FileManager.default.homeDirectoryForCurrentUser.path
-        let session = addSession(directory: dir, groupID: groupID)
-        select(session: session)
-        userOpenedTerminal()
-    }
 }

@@ -1,4 +1,7 @@
+import Foundation
+#if canImport(AppKit)
 import AppKit
+#endif
 
 /// The outbound half of the socket: agents asking Planchette to do things,
 /// instead of only reporting to it. Adapted from herdr's socket API, kept

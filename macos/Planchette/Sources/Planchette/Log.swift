@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(os)
 import os
+#endif
 
 /// The app's log: everything goes to the unified log (Console.app, `log stream --predicate
 /// 'subsystem == "build.planchette.app"'`), and an error is also counted for the next

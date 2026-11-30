@@ -74,7 +74,9 @@ enum Subprocess {
             // the read loop below on a full pipe. `write(contentsOf:)` throws on
             // EPIPE (a child that exited at once) where `write(_:)` would raise.
             // No SIGPIPE either way, whatever AppKit does with the signal.
+            #if !os(Linux)   // Linux: the app ignores SIGPIPE process-wide
             _ = fcntl(inPipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+            #endif
             DispatchQueue.global(qos: .utility).async {
                 try? inPipe.fileHandleForWriting.write(contentsOf: input)
                 try? inPipe.fileHandleForWriting.close()

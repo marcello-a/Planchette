@@ -66,7 +66,11 @@ final class HookServer {
         unlink(Self.socketPath)
         Self.removeSocketsOfDeadInstances()
 
+        #if os(Linux)
+        fd = socket(AF_UNIX, Int32(SOCK_STREAM.rawValue), 0)
+        #else
         fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        #endif
         guard fd >= 0 else { Log.error("hook-server.socket_failed", "hook-server: socket() failed"); return }
         // Not inherited by the shells and agents this process starts: a copy of the
         // listening descriptor in a surviving child would keep answering `connect`
@@ -210,9 +214,13 @@ final class HookServer {
     /// mode loosened by something else — so the kernel's answer about who is
     /// really connected decides, not the path.
     static func peerIsCurrentUser(_ fd: Int32) -> Bool {
+        #if os(Linux)
+        return LinuxSocket.peerUID(fd) == geteuid()
+        #else
         var uid: uid_t = 0
         var gid: gid_t = 0
         return getpeereid(fd, &uid, &gid) == 0 && uid == geteuid()
+        #endif
     }
 
     /// Refusals are logged at most once a second, with a count: a client that
@@ -242,8 +250,10 @@ final class HookServer {
         // A client that has gone away must fail the write with EPIPE, never kill
         // the process with SIGPIPE. AppKit happens to ignore the signal today;
         // this does not depend on it.
+        #if !os(Linux)   // Linux: the app ignores SIGPIPE process-wide
         var on: Int32 = 1
         setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+        #endif
         // A client that stops reading a large reply must not park a thread for
         // good (see `writeAndClose`).
         var sendTimeout = timeval(tv_sec: 15, tv_usec: 0)
@@ -345,6 +355,13 @@ final class HookServer {
     static func clientHasGone(_ fd: Int32) -> Bool {
         // `UInt(fd)` traps on a negative number, and this runs on the main actor.
         guard fd >= 0 else { return false }
+        #if os(Linux)
+        // A unix socket whose peer closed both ends reads POLLHUP on Linux; a peer that
+        // only half-closed (sent its request, waits for the answer) does not.
+        var entry = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
+        guard poll(&entry, 1, 0) > 0 else { return false }
+        return entry.revents & Int16(POLLHUP | POLLERR) != 0
+        #else
         let queue = kqueue()
         guard queue >= 0 else { return false }
         defer { close(queue) }
@@ -355,6 +372,7 @@ final class HookServer {
         var none = timespec(tv_sec: 0, tv_nsec: 0)
         guard kevent(queue, &change, 1, &event, 1, &none) > 0 else { return false }
         return event.flags & UInt16(EV_EOF) != 0
+        #endif
     }
 
     private static func writeAndClose(_ data: Data, to client: Int32) {

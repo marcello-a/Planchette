@@ -1,4 +1,9 @@
+import Foundation
+#if canImport(SwiftUI)
+#if canImport(SwiftUI)
 import SwiftUI
+#endif
+#endif
 
 /// Attention state of a terminal session — the heart of Planchette.
 /// Color system: green = done (result ready for review), purple = running,
@@ -325,6 +330,7 @@ enum AttentionState: String, Codable {
     }
 }
 
+#if canImport(SwiftUI)
 /// "n sessions in this state" count badge — THE one way such a count is
 /// rendered (project sidebar, notifications panel), so the state colors are
 /// identical everywhere. Colors come solely from `AttentionState.tint`.
@@ -385,6 +391,7 @@ struct StateChip: View {
             .foregroundStyle(state.tint)
     }
 }
+#endif
 
 /// Named palette so colors persist as stable strings.
 enum SessionColor: String, Codable, CaseIterable, Identifiable {

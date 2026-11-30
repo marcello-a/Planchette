@@ -661,6 +661,13 @@ whatever fails, the installed app stays in place.
 
 ## Platform note
 
-macOS is implemented. A Linux frontend (Zig + GTK4 against libghostty) is
-planned but gated on libghostty's embedding API stabilizing; the pure-logic core
-(state machine, persistence model, hook protocol) is portable.
+macOS is the full app. Linux has a preview frontend in `linux/` ([linux/README.md](../linux/README.md)):
+GTK 4 with VTE terminals, in Swift, compiling the macOS logic files unchanged (symlinked,
+listed in `linux/shared-sources.txt`) — `AppState`, the models, the hook server, the control
+API, the screen rules, durable terminals. Platform differences live in `#if os(Linux)`
+branches inside those files (libproc → `/proc`, kqueue → `poll`, `getpeereid` →
+`SO_PEERCRED`) and in Linux types that carry the macOS names (`NSApp`, `NSAlert`,
+`ObservableObject`, `@Published`, `TerminalRegistry`, `NotificationService`, `Keychain`,
+`IDEs`) under `linux/Sources/PlanchetteLinux/Platform`. The terminal is VTE rather than
+libghostty because libghostty's embedded runtime does not render on Linux yet
+(`OpenGL.zig`); the original plan of a Zig core waits on the same thing.

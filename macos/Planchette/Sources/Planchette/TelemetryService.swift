@@ -1,6 +1,13 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+#if canImport(UserNotifications)
 import UserNotifications
+#endif
 
 /// What is on screen at one moment, sampled once a minute: agent time and the highs.
 struct TelemetryLive {
@@ -152,6 +159,9 @@ final class TelemetryService: ObservableObject {
     }
 
     private func readNotificationStatus() async {
+        #if os(Linux)
+        notificationStatus = "unknown"
+        #else
         guard Bundle.main.bundleIdentifier != nil else { return }
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         notificationStatus = switch settings.authorizationStatus {
@@ -162,6 +172,7 @@ final class TelemetryService: ObservableObject {
         case .ephemeral: "ephemeral"
         @unknown default: "unknown"
         }
+        #endif
     }
 
     /// Foreground time is what makes a day worth a report (`Telemetry.minActiveSeconds`): the

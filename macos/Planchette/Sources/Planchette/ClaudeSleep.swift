@@ -1,4 +1,6 @@
+#if canImport(Darwin)
 import Darwin
+#endif
 import Foundation
 
 /// Putting idle Claude sessions to sleep — and waking them when you come back.
@@ -85,6 +87,11 @@ enum ClaudeProcess {
     /// names that process `2.1.323`, so its name says nothing). A cheap path filter before the
     /// environment of each is read.
     private static func candidatePIDs() -> [pid_t] {
+        #if os(Linux)
+        return ProcFS.ownPIDs().filter { pid in
+            ProcFS.executablePath(of: pid).map(mayBeClaude(executable:)) ?? false
+        }
+        #else
         let count = proc_listallpids(nil, 0)
         guard count > 0 else { return [] }
         var pids = [pid_t](repeating: 0, count: Int(count) + 64)
@@ -102,6 +109,7 @@ enum ClaudeProcess {
             else { return false }
             return mayBeClaude(executable: String(cString: path))
         }
+        #endif
     }
 
     /// Pure: whether an executable path can run Claude Code.
@@ -112,6 +120,9 @@ enum ClaudeProcess {
 
     /// The command line and environment of a process of this user (`KERN_PROCARGS2`).
     static func arguments(of pid: pid_t) -> (argv: [String], env: [String])? {
+        #if os(Linux)
+        return ProcFS.arguments(of: pid)
+        #else
         var argmax: Int32 = 0
         var size = MemoryLayout<Int32>.size
         var mibMax: [Int32] = [CTL_KERN, KERN_ARGMAX]
@@ -132,6 +143,7 @@ enum ClaudeProcess {
         }
         guard !failed else { return nil }
         return parseProcArgs(buffer)
+        #endif
     }
 
     /// Pure: split a `KERN_PROCARGS2` buffer — `argc` (32 bit), the executable path, NUL padding,

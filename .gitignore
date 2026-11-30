@@ -30,3 +30,8 @@ dist/
 # Python bytecode from scripts/perf
 __pycache__/
 *.pyc
+linux/.out/
+linux/.build/
+linux/dist/
+linux/Sources/PlanchetteLinux/Shared/
+linux/Tests/PlanchetteTests/Shared/

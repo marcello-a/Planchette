@@ -96,6 +96,14 @@ def peer_is_me(client):
     LOCAL_PEERCRED (macOS) is the uid of whoever is listening. Where it cannot be
     read, the path checks stand.
     """
+    if sys.platform.startswith("linux"):
+        # SO_PEERCRED: struct ucred { pid_t pid; uid_t uid; gid_t gid; }.
+        try:
+            data = client.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+            _pid, uid, _gid = struct.unpack("3i", data)
+        except (OSError, struct.error, AttributeError):
+            return True
+        return uid == os.getuid()
     try:
         data = client.getsockopt(0, 1, 76)          # SOL_LOCAL, LOCAL_PEERCRED, sizeof(struct xucred)
         _version, uid = struct.unpack("=II", data[:8])

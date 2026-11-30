@@ -25,6 +25,16 @@ shift
 [ $# -gt 0 ] || set -- arm64 x86_64
 
 SRC="$(cd "$(dirname "$0")" && pwd)/planchette-hook.c"
+
+# Linux: one native build with the system compiler (the arch list is a macOS
+# universal-binary thing and is ignored).
+if [ "$(uname -s)" = "Linux" ]; then
+    CC="${CC:-$(command -v cc || command -v clang || command -v gcc)}"
+    "$CC" -std=c11 -O2 \
+        -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion $WERROR \
+        -o "$OUT" "$SRC"
+    exit 0
+fi
 ARCH_FLAGS=""
 for arch in "$@"; do
     ARCH_FLAGS="$ARCH_FLAGS -arch $arch"

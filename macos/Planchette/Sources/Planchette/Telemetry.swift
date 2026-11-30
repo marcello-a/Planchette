@@ -1,4 +1,6 @@
+#if canImport(CryptoKit)
 import CryptoKit
+#endif
 import Foundation
 
 /// Usage data and error reports under a random ID, sent to PostHog (EU) only after the user said yes.

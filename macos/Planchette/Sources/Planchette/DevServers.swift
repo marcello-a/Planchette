@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// A development server listening on this machine, attributed to the project
 /// whose checkout it runs in. Found by scanning processes, not terminal
@@ -273,6 +276,11 @@ enum DevServerScanner {
     /// not "is this port trustworthy", and every local dev certificate is
     /// self-signed. Nothing is read from the response, and only localhost is
     /// ever contacted.
+    #if os(Linux)
+    static func probeScheme(port: Int, timeout: TimeInterval = 1.5) -> String {
+        LinuxNet.probeScheme(port: port, timeout: timeout)
+    }
+    #else
     static func probeScheme(port: Int, timeout: TimeInterval = 1.5) -> String {
         guard let url = URL(string: "https://localhost:\(port)/") else { return "http" }
         let delegate = AnyCertificate()
@@ -306,6 +314,7 @@ enum DevServerScanner {
             completionHandler(.useCredential, URLCredential(trust: trust))
         }
     }
+    #endif
 
     /// The impure end: the listening sockets from the kernel (`listeningSockets`,
     /// `lsof` only when that fails), an in-process lookup for each listener's working
@@ -359,6 +368,9 @@ enum DevServerScanner {
     /// IPv6 twins), like `parseListeners`. Nil when the process list cannot be read:
     /// the caller then asks `lsof`.
     static func listeningSockets() -> [Listener]? {
+        #if os(Linux)
+        return ProcFS.listeningTCP().map { $0.map { Listener(pid: $0.pid, command: $0.command, port: $0.port) } }
+        #else
         let pidSize = MemoryLayout<pid_t>.stride
         let needed = proc_listpids(UInt32(PROC_UID_ONLY), UInt32(getuid()), nil, 0)
         guard needed > 0 else { return nil }
@@ -396,19 +408,27 @@ enum DevServerScanner {
             }
         }
         return result
+        #endif
     }
 
     /// The name the kernel keeps for a process — what `lsof` prints as its command.
     private static func processName(_ pid: pid_t) -> String? {
+        #if os(Linux)
+        return ProcFS.name(of: pid)
+        #else
         var buffer = [CChar](repeating: 0, count: 2 * Int(MAXCOMLEN) + 1)
         guard proc_name(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
         return String(cString: buffer)
+        #endif
     }
 
     /// A process's current directory, read from the kernel — no subprocess. Nil
     /// for a process that is gone or that belongs to another user.
     static func workingDirectory(ofPID pid: Int) -> String? {
         guard pid > 0, pid <= Int(Int32.max) else { return nil }
+        #if os(Linux)
+        return ProcFS.workingDirectory(of: Int32(pid))
+        #else
         var info = proc_vnodepathinfo()
         let size = Int32(MemoryLayout<proc_vnodepathinfo>.size)
         guard proc_pidinfo(Int32(pid), PROC_PIDVNODEPATHINFO, 0, &info, size) == size else {
@@ -418,6 +438,7 @@ enum DevServerScanner {
             $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) { String(cString: $0) }
         }
         return path.isEmpty ? nil : path
+        #endif
     }
 
     /// `lsof` on a machine with thousands of open sockets takes a while; if it
