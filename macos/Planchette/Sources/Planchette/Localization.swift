@@ -1,7 +1,5 @@
 #if canImport(AppKit)
-#if canImport(AppKit)
 import AppKit
-#endif
 #endif
 import Foundation
 #if canImport(os)

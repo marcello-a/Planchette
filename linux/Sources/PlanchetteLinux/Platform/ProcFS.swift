@@ -13,7 +13,8 @@ enum ProcFS {
         return names.compactMap { pid_t($0) }.filter { $0 > 0 }
     }
 
-    /// The real uid of a process (`Uid:` in `/proc/<pid>/status`).
+    /// The owner of `/proc/<pid>`: the process's effective uid (root for a process
+    /// that is not dumpable). Used only to keep to this user's processes.
     static func uid(of pid: pid_t) -> uid_t? {
         var info = stat()
         guard stat("/proc/\(pid)", &info) == 0 else { return nil }
@@ -26,14 +27,15 @@ enum ProcFS {
         return allPIDs().filter { uid(of: $0) == me }
     }
 
-    /// The executable of a process (`/proc/<pid>/exe`).
+    /// The executable of a process (`/proc/<pid>/exe`). A binary an update replaced
+    /// reads as "<path> (deleted)"; the path is what it ran.
     static func executablePath(of pid: pid_t) -> String? {
-        link("/proc/\(pid)/exe")
+        link("/proc/\(pid)/exe").map { $0.hasSuffix(" (deleted)") ? String($0.dropLast(" (deleted)".count)) : $0 }
     }
 
-    /// The current directory of a process (`/proc/<pid>/cwd`).
+    /// The current directory of a process (`/proc/<pid>/cwd`); nil for one that was deleted.
     static func workingDirectory(of pid: pid_t) -> String? {
-        link("/proc/\(pid)/cwd")
+        link("/proc/\(pid)/cwd").flatMap { $0.hasSuffix(" (deleted)") ? nil : $0 }
     }
 
     /// The kernel's name for a process (`/proc/<pid>/comm`), what `ps -o comm` prints.
@@ -55,6 +57,9 @@ enum ProcFS {
     /// children of each thread; the union over the threads is the process's children.
     static func childPIDs(of pid: pid_t) -> [pid_t]? {
         guard let tasks = try? FileManager.default.contentsOfDirectory(atPath: "/proc/\(pid)/task") else { return nil }
+        // A kernel without CONFIG_PROC_CHILDREN has no `children` files: "cannot tell",
+        // not "no children", so the caller falls back to `ps`.
+        guard FileManager.default.fileExists(atPath: "/proc/\(pid)/task/\(pid)/children") else { return nil }
         var children: Set<pid_t> = []
         for task in tasks {
             guard let data = FileManager.default.contents(atPath: "/proc/\(pid)/task/\(task)/children") else { continue }

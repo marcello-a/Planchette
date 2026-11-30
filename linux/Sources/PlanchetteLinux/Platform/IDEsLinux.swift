@@ -68,10 +68,19 @@ extension IDEs {
         return found
     }
 
+    /// The known IDEs that run. AppState asks on the main actor, on every dev-server
+    /// tick and click, so the answer is kept for 3 s and the scan reads only
+    /// `/proc/<pid>/comm` (no `stat`, no other user's filter: an IDE runs as you).
     static func runningBundleIDs() -> Set<String> {
-        let names = Set(ProcFS.ownPIDs().compactMap(ProcFS.name(of:)))
-        return Set(processNames.filter { !$0.value.isDisjoint(with: names) }.keys)
+        let now = Date()
+        if let cached = runningCache.withLock({ $0 }), now.timeIntervalSince(cached.at) < 3 { return cached.ids }
+        let names = Set(ProcFS.allPIDs().compactMap(ProcFS.name(of:)))
+        let ids = Set(processNames.filter { !$0.value.isDisjoint(with: names) }.keys)
+        runningCache.withLock { $0 = (ids, now) }
+        return ids
     }
+
+    private static let runningCache = OSAllocatedUnfairLock<(ids: Set<String>, at: Date)?>(initialState: nil)
 
     static func open(directory: String, in ide: IDE) {
         guard let path = target(directory: directory, for: ide) else { return }

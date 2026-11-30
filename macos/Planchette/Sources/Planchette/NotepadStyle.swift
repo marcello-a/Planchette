@@ -68,9 +68,9 @@ enum NotepadStyle {
         }
     }
 
-    /// A fence line: where a code block opens or closes.
     #endif
 
+    /// A fence line: where a code block opens or closes.
     struct Fence: Equatable {
         /// The line without its break.
         let line: NSRange

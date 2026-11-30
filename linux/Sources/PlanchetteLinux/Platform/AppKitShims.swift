@@ -97,7 +97,10 @@ final class NSAlert {
     static var presenter: ((NSAlert) -> Int)?
 
     func runModal() -> NSApplication.ModalResponse {
-        let index = Self.presenter?(self) ?? -1
+        Self.response(forButton: Self.presenter?(self) ?? -1)
+    }
+
+    static func response(forButton index: Int) -> NSApplication.ModalResponse {
         switch index {
         case 0: return .alertFirstButtonReturn
         case 1: return .alertSecondButtonReturn
@@ -107,13 +110,21 @@ final class NSAlert {
     }
 }
 
-/// See the macOS `ModalAlert`: an alert from async code. GTK's nested loop keeps
-/// the main queue serviced, so it can run directly.
+/// See the macOS `ModalAlert`: an alert from async code. It must not spin a nested
+/// loop — main-queue code runs inside the Foundation pump's GLib source, which GLib
+/// does not dispatch again while it is on the stack — so the alert is shown without
+/// blocking and the caller awaits the button.
 enum ModalAlert {
+    /// Set by the GTK layer: shows the alert without blocking, answers the button's index.
+    @MainActor static var asyncPresenter: ((NSAlert, @escaping (Int) -> Void) -> Void)?
+
     @MainActor
     static func run(_ alert: NSAlert) async -> NSApplication.ModalResponse {
-        await Task.yield()
-        return alert.runModal()
+        guard let present = asyncPresenter else { return .cancel }
+        let index: Int = await withCheckedContinuation { continuation in
+            present(alert) { continuation.resume(returning: $0) }
+        }
+        return NSAlert.response(forButton: index)
     }
 
     @MainActor

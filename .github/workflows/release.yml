@@ -27,6 +27,11 @@ on:
       - '**.md'
       - 'docs/**'
   workflow_dispatch:
+    inputs:
+      linux_tag:
+        description: "Only build the Linux tarballs for this existing release tag (e.g. v0.2.57) and attach them"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -41,6 +46,8 @@ jobs:
     # macos-15 ships a recent macOS SDK; ghostty v1.3.1 needs CoreVideo symbols
     # (e.g. kCVPixelFormatType_30RGB_r210) absent from the older 14.x SDK.
     runs-on: macos-15
+    # A manual run with a Linux tag only backfills that release (linux-release).
+    if: github.event.inputs.linux_tag == '' || github.event.inputs.linux_tag == null
     outputs:
       tag: ${{ steps.published.outputs.tag }}
     steps:
@@ -90,6 +97,16 @@ jobs:
             echo "release=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # The newest release before this run: `published` below counts only a release
+      # this run made, so a manual run on a commit that is already released does not
+      # rebuild and replace its Linux tarballs.
+      - name: Newest release before this run
+        id: before
+        if: steps.ask.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "tag=$(gh release list --repo '${{ github.repository }}' --limit 1 --json tagName --jq '.[0].tagName // ""')" >> "$GITHUB_OUTPUT"
+
       - name: Release (when this push carries something to release)
         if: steps.ask.outputs.release == 'true'
         env:
@@ -107,9 +124,10 @@ jobs:
           sh scripts/auto-release.sh
 
       # What linux-release attaches to. Published means: the tag of VERSION (which
-      # auto-release.sh may have just bumped) points at HEAD and GitHub has a release
-      # for it. A run that released nothing — no feat/fix/perf, another run took over —
-      # leaves the tag empty, and linux-release does not run.
+      # auto-release.sh may have just bumped) points at HEAD, GitHub has a release for
+      # it, and it was not there before this run. A run that released nothing — no
+      # feat/fix/perf, another run took over, the commit was released already — leaves
+      # the tag empty, and linux-release does not run.
       - name: Which release did this run publish?
         id: published
         if: steps.ask.outputs.release == 'true'
@@ -119,7 +137,8 @@ jobs:
           set -eu
           TAG="v$(tr -d '[:space:]' < VERSION)"
           git fetch -q --tags origin
-          if [ "$(git rev-parse -q --verify "refs/tags/$TAG^{commit}" || true)" = "$(git rev-parse HEAD)" ] \
+          if [ "$TAG" != "${{ steps.before.outputs.tag }}" ] \
+             && [ "$(git rev-parse -q --verify "refs/tags/$TAG^{commit}" || true)" = "$(git rev-parse HEAD)" ] \
              && gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             echo "→ released $TAG: the Linux tarballs follow"
             echo "tag=$TAG" >> "$GITHUB_OUTPUT"
@@ -127,9 +146,11 @@ jobs:
 
   linux-release:
     # The Linux preview (linux/README.md), built from the tag the release job just
-    # published, one tarball per architecture.
+    # published — or, from a manual run with `linux_tag`, from that existing release
+    # (a release made outside CI, or one whose Linux job failed) — one tarball per
+    # architecture. `always()`: the release job is skipped on a backfill.
     needs: build-release
-    if: needs.build-release.outputs.tag != ''
+    if: always() && (github.event.inputs.linux_tag != '' && github.event.inputs.linux_tag != null || needs.build-release.outputs.tag != '')
     strategy:
       fail-fast: false
       matrix:
@@ -139,7 +160,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.build-release.outputs.tag }}
+          ref: ${{ github.event.inputs.linux_tag || needs.build-release.outputs.tag }}
 
       - name: Install GTK 4, VTE and gh
         run: |
@@ -161,6 +182,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "${{ needs.build-release.outputs.tag }}" \
+          gh release upload "${{ github.event.inputs.linux_tag || needs.build-release.outputs.tag }}" \
             linux/dist/*.tar.gz linux/dist/*.tar.gz.sha256 \
             --clobber --repo "${{ github.repository }}"

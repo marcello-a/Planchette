@@ -22,28 +22,37 @@ enum NotificationService {
         onReview = reviews
     }
 
+    /// What notify-send is given. `--` before the text: a message that starts with "-"
+    /// (a bullet, a tab named `-zsh`) is text, not an option. Pure.
+    static func arguments(title: String, body: String, clickable: Bool) -> [String] {
+        ["--app-name=Planchette", "--icon=utilities-terminal"]
+            + (clickable ? ["--action=default=Open"] : [])
+            + ["--", title, body]
+    }
+
     static func post(title: String, body: String, sessionID: UUID? = nil, reviewURL: String? = nil) {
         guard let tool = ["/usr/bin/notify-send", "/bin/notify-send"].first(where: FileManager.default.isExecutableFile)
         else { return }
-        DispatchQueue.global(qos: .utility).async {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: tool)
-            var arguments = ["--app-name=Planchette", "--icon=utilities-terminal"]
-            // `--action` waits for the click and prints the action's name (libnotify 0.7.9+).
-            let clickable = sessionID != nil || reviewURL != nil
-            if clickable { arguments.append("--action=default=Open") }
-            process.arguments = arguments + [title, body]
-            let out = Pipe()
-            process.standardOutput = out
-            process.standardError = FileHandle.nullDevice
-            guard (try? process.run()) != nil else { return }
-            process.waitUntilExit()
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: tool)
+        // `--action` makes notify-send wait for the click and print the action's name
+        // (libnotify 0.7.9+). It waits until the banner goes away, which on GNOME can be
+        // never: the answer is read in the termination handler, so no thread waits.
+        let clickable = sessionID != nil || reviewURL != nil
+        process.arguments = arguments(title: title, body: body, clickable: clickable)
+        let out = Pipe()
+        process.standardOutput = out
+        process.standardError = FileHandle.nullDevice
+        process.terminationHandler = { _ in
             guard clickable else { return }
             let answer = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             guard answer.trimmingCharacters(in: .whitespacesAndNewlines) == "default" else { return }
             DispatchQueue.main.async {
                 if let sessionID { onSession?(sessionID) } else if let reviewURL { onReview?(reviewURL) }
             }
+        }
+        do { try process.run() } catch {
+            Log.error("notifications.notify_send_failed", "notify-send failed: \(error)")
         }
     }
 }
@@ -56,14 +65,17 @@ enum NotificationService {
 enum Keychain {
     static let jiraService = "app.planchette.jira"
 
-    private static let cache = OSAllocatedUnfairLock<[String: String?]>(initialState: [:])
+    /// Found tokens only: a miss (no entry yet, a locked keyring) is asked again next
+    /// time, so a token stored later with `secret-tool` is seen without a restart.
+    private static let cache = OSAllocatedUnfairLock<[String: String]>(initialState: [:])
 
     static func read(service: String, account: String) -> String? {
         let key = service + "\n" + account
         if let hit = cache.withLock({ $0[key] }) { return hit }
-        let value = run(["lookup", "service", service, "account", account], input: nil)
-            .flatMap { $0.isEmpty ? nil : $0 }
-        cache.withLock { $0[key] = .some(value) }
+        guard let value = run(["lookup", "service", service, "account", account], input: nil),
+              !value.isEmpty
+        else { return nil }
+        cache.withLock { $0[key] = value }
         return value
     }
 
@@ -81,22 +93,15 @@ enum Keychain {
         return ok
     }
 
+    /// `secret-tool` through `Subprocess`, with a deadline: a locked keyring prompts for
+    /// its password, and on a session with nobody to answer that would wait forever.
     private static func run(_ arguments: [String], input: String?) -> String? {
-        guard FileManager.default.isExecutableFile(atPath: "/usr/bin/secret-tool") else { return nil }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/secret-tool")
-        process.arguments = arguments
-        let out = Pipe(), inPipe = Pipe()
-        process.standardOutput = out
-        process.standardError = FileHandle.nullDevice
-        process.standardInput = inPipe
-        guard (try? process.run()) != nil else { return nil }
-        if let input { inPipe.fileHandleForWriting.write(Data(input.utf8)) }
-        try? inPipe.fileHandleForWriting.close()
-        let data = out.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else { return nil }
-        return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines)
+        guard FileManager.default.isExecutableFile(atPath: "/usr/bin/secret-tool"),
+              let result = Subprocess.run("/usr/bin/secret-tool", arguments, timeout: 20,
+                                          input: input.map { Data($0.utf8) }),
+              result.succeeded
+        else { return nil }
+        return result.stdoutString.trimmingCharacters(in: .newlines)
     }
 }
 

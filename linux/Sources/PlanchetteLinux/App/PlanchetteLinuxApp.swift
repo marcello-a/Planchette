@@ -40,12 +40,23 @@ final class PlanchetteLinuxApp {
         // application that has no window: hold it. Quitting is explicit (`quit`).
         g_application_hold(cast(raw(gtkApp)))
         Style.install()
-        pumpFoundation()
+        FoundationPump.start()
+        // A logout, a shutdown or `kill` ends the app as a quit does, without the
+        // question: the workspace is saved and the socket removed.
+        for signal in [SIGTERM, SIGINT] {
+            g_unix_signal_add_full(G_PRIORITY_DEFAULT, signal, { _ in
+                MainActor.assumeIsolated { PlanchetteLinuxApp.shared.quit(asking: false) }
+                return 0
+            }, nil, nil)
+        }
 
         AgentEnvironment.scrubInherited()
         let state = AppState()
         appState = state
         NSAlert.presenter = { alert in Dialogs.runAlert(alert, parent: self.windows.values.first?.window) }
+        ModalAlert.asyncPresenter = { alert, done in
+            Dialogs.presentAlert(alert, parent: self.windows.values.first?.window, done)
+        }
         NSApp.onActivate = { [weak self] in self?.windows.values.first?.present() }
         NSApp.dockTile.onChange = { [weak self] _ in self?.queueRefresh() }
         NotificationService.handleClicks({ [weak state] id in state?.focusSession(id) },
@@ -111,16 +122,6 @@ final class PlanchetteLinuxApp {
         }
     }
 
-    /// Foundation's main run loop does not run under GTK's loop: timers, the
-    /// main dispatch queue and the main actor are serviced from a GLib timeout.
-    /// 8 ms keeps a hook event's round trip well below a frame.
-    private func pumpFoundation() {
-        every(milliseconds: 8) {
-            _ = RunLoop.main.run(mode: .default, before: Date())
-            return true
-        }
-    }
-
     // MARK: Refresh
 
     func queueRefresh() {
@@ -130,6 +131,8 @@ final class PlanchetteLinuxApp {
             guard let self else { return }
             self.refreshQueued = false
             self.syncWindows()
+            // A redraw follows a change, and a change may have scheduled a timer.
+            FoundationPump.pass()
         }
     }
 
@@ -140,6 +143,7 @@ final class PlanchetteLinuxApp {
         for model in models where windows[model.id] == nil {
             let window = MainWindow(app: gtkApp, appState: appState, windowID: model.id)
             window.onClosed = { [weak self] id in self?.windowClosed(id) }
+            window.isLastWindow = { [weak self] in (self?.windows.count ?? 0) <= 1 }
             windows[model.id] = window
             window.present()
         }
@@ -151,19 +155,16 @@ final class PlanchetteLinuxApp {
         QuickSwitcher.shared.sync(appState: appState, parent: windows.values.first?.window)
     }
 
+    /// A window that is not the last one closed: its projects go to another window.
     private func windowClosed(_ id: UUID) {
         windows[id] = nil
-        guard windows.isEmpty else {
-            appState.mergeWindow(id)
-            return
-        }
-        quit()
+        appState.mergeWindow(id)
     }
 
     /// Quitting ends the PTYs: ask first while a turn runs outside tmux, as on macOS.
-    func quit() {
+    func quit(asking: Bool = true) {
         let running = appState.sessions.values.filter { $0.state == .running && !$0.durable }.count
-        if running > 0 {
+        if asking, running > 0 {
             let alert = NSAlert()
             alert.messageText = L10n.t(.quitWhileRunningTitle)
             alert.informativeText = L10n.t(.quitWhileRunningBody, running)

@@ -44,7 +44,19 @@ enum Style {
 @MainActor
 enum Dialogs {
     /// AppKit's `runModal`: a modal window and a nested main loop until a button answers.
+    /// Only for callers in a GTK callback (a click, a key, activate, close-request). From
+    /// async code use `presentAlert` (via `ModalAlert.run`): code on the main queue runs
+    /// inside the Foundation pump's GLib source, and GLib does not dispatch that source
+    /// again while it is on the stack — a nested loop there stops the main queue.
     static func runAlert(_ alert: NSAlert, parent: Widget?) -> Int {
+        var answer: Int?
+        presentAlert(alert, parent: parent) { answer = $0 }
+        while answer == nil { g_main_context_iteration(nil, 1) }
+        return answer ?? -1
+    }
+
+    /// Show `alert` without blocking; `done` gets the index of the button (-1: closed).
+    static func presentAlert(_ alert: NSAlert, parent: Widget?, _ done: @escaping (Int) -> Void) {
         let dialog = gtk_window_new()!
         let win: UnsafeMutablePointer<GtkWindow> = cast(raw(dialog))
         gtk_window_set_modal(win, 1)
@@ -65,25 +77,33 @@ enum Dialogs {
             gtk_label_set_max_width_chars(OpaquePointer(body), 60)
             append(content, body)
         }
-        var answer = -1
-        var done = false
+        // Answered once: a button destroys the window itself; the title bar's X lets GTK
+        // destroy it (close-request answers false), so it is never destroyed twice.
+        var answered = false
+        let finish: (Int, Bool) -> Void = { index, destroy in
+            guard !answered else { return }
+            answered = true
+            if destroy { gtk_window_destroy(win) }
+            done(index)
+        }
         let buttons = box(GTK_ORIENTATION_HORIZONTAL, spacing: 8)
         gtk_widget_set_halign(buttons, GTK_ALIGN_END)
         let titles = alert.buttons.isEmpty ? ["OK"] : alert.buttons
         for (index, text) in titles.enumerated() {
-            let b = button(label: text, css: index == 0 ? ["suggested-action"] : []) {
-                answer = index
-                done = true
-            }
-            append(buttons, b)
+            append(buttons, button(label: text, css: index == 0 ? ["suggested-action"] : []) { finish(index, true) })
         }
         append(content, buttons)
         gtk_window_set_child(win, content)
-        onBool(raw(dialog), "close-request") { done = true; return false }
+        onBool(raw(dialog), "close-request") { finish(-1, false); return false }
+        // Escape cancels, as the title bar's X does (the same close-request path).
+        let keys = gtk_event_controller_key_new()!
+        onKeyPressed(raw(keys)) { keyval, _, _ in
+            guard Int32(keyval) == GDK_KEY_Escape else { return false }
+            gtk_window_close(win)
+            return true
+        }
+        gtk_widget_add_controller(dialog, keys)
         gtk_window_present(win)
-        while !done { g_main_context_iteration(nil, 1) }
-        gtk_window_destroy(win)
-        return answer
     }
 
     /// One line of text, as `AppState.promptText` asks for it on macOS.
