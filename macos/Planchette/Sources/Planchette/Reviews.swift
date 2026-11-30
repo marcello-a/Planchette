@@ -1,5 +1,9 @@
+#if canImport(AppKit)
 import AppKit
+#endif
+#if canImport(SwiftUI)
 import SwiftUI
+#endif
 import Foundation
 
 /// The Reviews mode of the notifications panel: polling GitHub for review
@@ -612,6 +616,7 @@ enum InboxMode: String {
     static let storageKey = "inboxMode"
 }
 
+#if canImport(SwiftUI)
 extension InboxMode {
     /// On while the panel shows this mode. Turning it on shows the panel in this
     /// mode; turning it off — a click on the icon that is already pressed —
@@ -630,3 +635,4 @@ extension InboxMode {
             })
     }
 }
+#endif

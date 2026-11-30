@@ -125,11 +125,19 @@ enum HookInstaller {
     /// (`$PLANCHETTE_CLI`) then started a second Planchette instead of talking to the
     /// first. Only a real `.app` has bundled resources.
     static func bundledResource(named name: String, in bundle: Bundle = .main) -> URL? {
+        #if os(Linux)
+        // The Linux install: `<prefix>/share/planchette` beside `<prefix>/bin` (LinuxBundle).
+        guard let url = LinuxBundle.resources?.appendingPathComponent(name),
+              FileManager.default.fileExists(atPath: url.path)
+        else { return nil }
+        return url
+        #else
         guard bundle.bundleURL.pathExtension == "app",
               let url = bundle.resourceURL?.appendingPathComponent(name),
               FileManager.default.fileExists(atPath: url.path)
         else { return nil }
         return url
+        #endif
     }
 
     /// Copy the bundled `name` to `dest` and make it executable. Refreshed each
@@ -156,8 +164,12 @@ enum HookInstaller {
     /// in `Resources`: it is signed on its own and sealed into the app's signature as
     /// nested code (scripts/package.sh).
     static func bundledHelper(in bundle: Bundle = .main) -> URL? {
+        #if os(Linux)
+        guard let url = LinuxBundle.helpers?.appendingPathComponent("planchette-hook") else { return nil }
+        #else
         guard bundle.bundleURL.pathExtension == "app" else { return nil }
         let url = bundle.bundleURL.appendingPathComponent("Contents/Helpers/planchette-hook")
+        #endif
         return FileManager.default.isExecutableFile(atPath: url.path) ? url : nil
     }
 
@@ -188,7 +200,10 @@ enum HookInstaller {
         from bundle: Bundle = .main, to dest: URL = hookScriptURL,
         runs: (URL) -> Bool = { helperRuns($0) }
     ) throws -> HookForwarder {
+        // Linux has no bundle: `bundledHelper` and `bundledResource` find the install (LinuxBundle).
+        #if !os(Linux)
         guard bundle.bundleURL.pathExtension == "app" else { return .none }
+        #endif
         removeStaleStagedCopies(of: dest)
         if let helper = bundledHelper(in: bundle), let binary = try? Data(contentsOf: helper) {
             if (try? Data(contentsOf: dest)) == binary {

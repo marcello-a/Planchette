@@ -1,5 +1,10 @@
+#if canImport(AppKit)
 import AppKit
+#endif
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// The Jira panel's side effects: the five-minute poll of every saved query, the connection check,
 /// and a terminal for a ticket. The rules (requests, parse, errors) are in `JiraTickets`; the state

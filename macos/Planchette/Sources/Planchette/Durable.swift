@@ -498,6 +498,15 @@ enum Durable {
     /// cannot be read at all.
     static func kernelChildArguments(of parents: Set<Int32>) -> [Int32: String]? {
         var children: [Int32: String] = [:]
+        #if os(Linux)
+        for parent in parents {
+            guard let pids = ProcFS.childPIDs(of: parent) else { return nil }
+            let lines = pids.compactMap { pid in
+                ClaudeProcess.arguments(of: pid).map { $0.argv.joined(separator: " ") }
+            }.filter { !$0.isEmpty }
+            if !lines.isEmpty { children[parent] = lines.joined(separator: " | ") }
+        }
+        #else
         var buffer = [pid_t](repeating: 0, count: 256)
         for parent in parents {
             // The number of pids it wrote (not bytes); a parent with no children answers 0.
@@ -509,6 +518,7 @@ enum Durable {
             }.filter { !$0.isEmpty }
             if !lines.isEmpty { children[parent] = lines.joined(separator: " | ") }
         }
+        #endif
         return children
     }
 

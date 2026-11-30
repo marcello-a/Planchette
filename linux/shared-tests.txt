@@ -1,0 +1,23 @@
+# Tests from macos/Planchette/Tests/PlanchetteTests that run on Linux as they are
+# (scripts/link-shared.sh links them into Tests/PlanchetteTests). Left out: the tests
+# that also check macOS view types (sprites, washes, highlights, the fake hook apps).
+DurableStateTests.swift
+FileLinkTests.swift
+FindTests.swift
+ForegroundProgramTests.swift
+HookQuestionTests.swift
+KeyboardNavigationTests.swift
+MainTerminalTests.swift
+NotepadEditingTests.swift
+NotepadMarkdownTests.swift
+NotepadTests.swift
+NotificationFilterTests.swift
+ReviewRequestsTests.swift
+SearchShortcutTests.swift
+ServerURLLookupsTests.swift
+SummaryWaitlistTests.swift
+TabSplitTests.swift
+TagListTests.swift
+TelemetryTests.swift
+TestSupport.swift
+TodoBoardTests.swift

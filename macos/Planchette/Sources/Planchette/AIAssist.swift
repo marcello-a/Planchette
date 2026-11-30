@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(os)
 import os
+#endif
 
 /// Stage 1: deterministic transcript parsing — no LLM involved.
 enum TranscriptReader {

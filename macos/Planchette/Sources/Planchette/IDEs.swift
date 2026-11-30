@@ -1,5 +1,10 @@
+import Foundation
+#if canImport(AppKit)
 import AppKit
+#endif
+#if canImport(os)
 import os
+#endif
 
 /// An editor/IDE Planchette can hand a project to.
 struct IDE: Identifiable, Equatable {
@@ -26,6 +31,7 @@ struct IDE: Identifiable, Equatable {
 /// already shows the folder focuses that window, one that doesn't opens it —
 /// so "look at code" and "open a new IDE" are the same call.
 enum IDEs {
+    #if os(macOS)
     /// IDEs recognized on sight. The order is only the last tie-break; which
     /// one a click opens is decided by `resolve`.
     static let known: [IDE] = [
@@ -51,11 +57,13 @@ enum IDEs {
         IDE(bundleID: "com.sublimetext.4", name: "Sublime Text",
             marker: ".sublime", opensFolders: true),
     ]
+    #endif
 
     static func ide(bundleID: String?) -> IDE? {
         known.first { $0.bundleID == bundleID }
     }
 
+    #if os(macOS)
     /// The known IDEs present on this machine — what the menu lists.
     static func installed() -> [IDE] {
         let found = known.filter {
@@ -64,6 +72,7 @@ enum IDEs {
         installedCache.withLock { $0 = (found, Date()) }
         return found
     }
+    #endif
 
     /// `installed()`, asked of LaunchServices at most once per `maxAge`. The dev-server
     /// tick reads it every 5 s, for a list that changes when an app is installed; an
@@ -75,8 +84,9 @@ enum IDEs {
         return installed()
     }
 
-    private static let installedCache = OSAllocatedUnfairLock<(ides: [IDE], at: Date)?>(initialState: nil)
+    static let installedCache = OSAllocatedUnfairLock<(ides: [IDE], at: Date)?>(initialState: nil)
 
+    #if os(macOS)
     /// Bundle IDs of the known IDEs currently running.
     static func runningBundleIDs() -> Set<String> {
         let knownIDs = Set(known.map(\.bundleID))
@@ -84,6 +94,7 @@ enum IDEs {
             .compactMap(\.bundleIdentifier)
             .filter { knownIDs.contains($0) })
     }
+    #endif
 
     /// Which IDE markers a checkout carries. Read off disk, so it must run off
     /// the main thread; `AppState` collects it on the dev-server tick.
@@ -145,8 +156,14 @@ enum IDEs {
     /// The projects an IDE has open right now. Empty when the IDE keeps no
     /// readable record — then the other evidence decides.
     static func openProjects(of ide: IDE) -> Set<String> {
+        #if os(Linux)
+        // JetBrains and VS Code keep their state under ~/.config on Linux.
+        let support = URL(fileURLWithPath: ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"]
+            ?? NSHomeDirectory() + "/.config", isDirectory: true)
+        #else
         let support = FileManager.default.urls(
             for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        #endif
         if let product = jetBrainsDirs[ide.bundleID] {
             let jetBrains = support.appendingPathComponent("JetBrains", isDirectory: true)
             let versions = (try? FileManager.default.contentsOfDirectory(atPath: jetBrains.path))
@@ -313,6 +330,7 @@ enum IDEs {
         ide.opensFolders ? directory : xcodeTarget(in: directory)
     }
 
+    #if os(macOS)
     /// Open a checkout in an IDE and **bring that IDE to the front**.
     ///
     /// The activation is the whole point, not a nicety. An IDE asked to open a
@@ -495,4 +513,6 @@ enum IDEs {
         restart.arguments = ["Dock"]
         try? restart.run()
     }
+    #endif
+
 }

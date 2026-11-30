@@ -117,7 +117,7 @@ checkout nobody works in; you decide per finding; nothing reaches GitHub before 
 
 ## Install
 
-macOS 14+, Apple Silicon or Intel.
+macOS 14+, Apple Silicon or Intel. A Linux preview (GTK 4) is in [`linux/`](linux/README.md).
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/marcello-a/Planchette/main/scripts/install.sh | sh

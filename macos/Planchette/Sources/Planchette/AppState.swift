@@ -1,5 +1,10 @@
+import Foundation
+#if canImport(AppKit)
 import AppKit
+#endif
+#if canImport(SwiftUI)
 import SwiftUI
+#endif
 
 @MainActor
 final class AppState: ObservableObject {
@@ -530,12 +535,16 @@ final class AppState: ObservableObject {
 
     /// True when no display is online or every online display sleeps.
     nonisolated static func allDisplaysAsleep() -> Bool {
+        #if os(Linux)
+        return Displays.allAsleep()
+        #else
         var count: UInt32 = 0
         guard CGGetOnlineDisplayList(0, nil, &count) == .success else { return false }
         guard count > 0 else { return true }
         var displays = [CGDirectDisplayID](repeating: 0, count: Int(count))
         guard CGGetOnlineDisplayList(count, &displays, &count) == .success else { return false }
         return displays.prefix(Int(count)).allSatisfy { CGDisplayIsAsleep($0) != 0 }
+        #endif
     }
 
     /// Poll ticks elapsed — drives the reduced background rate below.
@@ -2833,6 +2842,18 @@ final class AppState: ObservableObject {
         select(session: session)
     }
 
+    /// Add a terminal to an existing group, in that group's folder.
+    func addTerminalToGroup(_ groupID: UUID) {
+        guard let group = groups.first(where: { $0.id == groupID }) else { return }
+        // Use the folder of an existing session in the group, else the group name.
+        let dir = sessions(in: group).first?.currentDirectory
+            ?? sessions(in: group).first?.workingDirectory
+            ?? FileManager.default.homeDirectoryForCurrentUser.path
+        let session = addSession(directory: dir, groupID: groupID)
+        select(session: session)
+        userOpenedTerminal()
+    }
+
     /// ⌘W: the terminal you are in (in a split, only that pane), after asking; in a project with
     /// no terminal left, the project. On an overview page it does nothing, and in any other window
     /// (Settings, …) it closes that window as ⌘W always did.
@@ -3983,7 +4004,11 @@ final class AppState: ObservableObject {
     nonisolated static func fileIdentity(_ path: String) -> String? {
         var info = stat()
         guard stat(path, &info) == 0 else { return nil }
+        #if os(Linux)
+        return "\(info.st_dev):\(info.st_ino):\(info.st_size):\(info.st_mtim.tv_sec).\(info.st_mtim.tv_nsec)"
+        #else
         return "\(info.st_dev):\(info.st_ino):\(info.st_size):\(info.st_mtimespec.tv_sec).\(info.st_mtimespec.tv_nsec)"
+        #endif
     }
 
     /// Read the saved state without applying it (for the restore dialog).

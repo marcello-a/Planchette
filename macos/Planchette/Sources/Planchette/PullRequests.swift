@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(os)
 import os
+#endif
 
 /// The pull request of a terminal's branch, read through the GitHub CLI (`gh`).
 ///

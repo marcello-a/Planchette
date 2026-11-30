@@ -1,6 +1,12 @@
+#if canImport(AppKit)
+#if canImport(AppKit)
 import AppKit
+#endif
+#endif
 import Foundation
+#if canImport(os)
 import os
+#endif
 
 /// Supported UI languages. `.system` follows the OS preference.
 enum AppLanguage: String, CaseIterable, Codable, Identifiable {
@@ -51,7 +57,12 @@ enum AppLanguage: String, CaseIterable, Codable, Identifiable {
         let lock = OSAllocatedUnfairLock<AppLanguage?>(initialState: nil)
         // And whenever the app comes to the front: a change of the language list may
         // not post the locale notification, and one read per activation costs nothing.
-        for name in [NSLocale.currentLocaleDidChangeNotification, NSApplication.didBecomeActiveNotification] {
+        #if canImport(AppKit)
+        let names = [NSLocale.currentLocaleDidChangeNotification, NSApplication.didBecomeActiveNotification]
+        #else
+        let names = [NSLocale.currentLocaleDidChangeNotification]
+        #endif
+        for name in names {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in
                 lock.withLock { $0 = nil }
             }
@@ -74,6 +85,7 @@ enum AppAppearance: String, CaseIterable, Codable, Identifiable {
         }
     }
 
+    #if canImport(AppKit)
     /// The AppKit appearance to apply (nil = follow the system).
     var nsAppearance: NSAppearance? {
         switch self {
@@ -86,6 +98,7 @@ enum AppAppearance: String, CaseIterable, Codable, Identifiable {
     func apply() {
         NSApp.appearance = nsAppearance
     }
+    #endif
 }
 
 /// Translation keys — compile-checked so a missing usage is caught, and a

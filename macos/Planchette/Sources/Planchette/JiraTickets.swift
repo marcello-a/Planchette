@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// The Jira panel at the right of the tab: saved JQL queries, each a section of ticket cards, read
 /// from Jira Cloud's REST API with the user's API token (kept in the Keychain, never in

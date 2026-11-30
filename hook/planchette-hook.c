@@ -37,6 +37,9 @@
  * script side by side and compares what reaches the socket.
  */
 
+#ifdef __linux__
+#define _GNU_SOURCE   /* struct ucred, SO_PEERCRED */
+#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -209,7 +212,11 @@ static int connect_socket(const char *path, int64_t deadline) {
     if (fd < 0) return -1;
     int on = 1;
     (void)fcntl(fd, F_SETFD, FD_CLOEXEC);
+#ifdef SO_NOSIGPIPE
     (void)setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof on);
+#else
+    (void)on;   /* Linux: SIGPIPE is ignored in main */
+#endif
     int flags = fcntl(fd, F_GETFL);
     if (flags < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) != 0) {
         close(fd);
@@ -286,9 +293,15 @@ static int send_event(const char *path, const struct buffer *event) {
     /* The kernel's word on who listens (LOCAL_PEERCRED), as the CLI asks it: the
      * path checks cannot close the gap between the check and the connect. Someone
      * else at the other end is treated like a socket that refused. */
+#ifdef __linux__
+    struct ucred peer;
+    socklen_t peer_size = sizeof peer;
+    if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &peer, &peer_size) != 0 || peer.uid != geteuid()) {
+#else
     uid_t peer_uid;
     gid_t peer_gid;
     if (getpeereid(fd, &peer_uid, &peer_gid) != 0 || peer_uid != geteuid()) {
+#endif
         close(fd);
         return -1;
     }

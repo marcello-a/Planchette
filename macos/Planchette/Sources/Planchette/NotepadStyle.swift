@@ -1,4 +1,7 @@
+import Foundation
+#if canImport(AppKit)
 import AppKit
+#endif
 
 /// How the notepad's text is drawn — its Markdown (`NotepadMarkdown`), the colours of code
 /// (`NotepadCode`) and the line through a prompt that was sent (`NotepadPrompts`) — and how little
@@ -35,6 +38,7 @@ enum NotepadStyle {
         var size: Double { NotepadMarkdown.bodySize(forWidth: width) }
     }
 
+    #if canImport(AppKit)
     /// The fonts and paragraphs of a look.
     struct Attributes {
         let look: Look
@@ -65,6 +69,8 @@ enum NotepadStyle {
     }
 
     /// A fence line: where a code block opens or closes.
+    #endif
+
     struct Fence: Equatable {
         /// The line without its break.
         let line: NSRange
@@ -193,6 +199,7 @@ enum NotepadStyle {
         return NSRange(location: start, length: end - start)
     }
 
+    #if canImport(AppKit)
     // MARK: Drawing
 
     /// The look of the whole lines in `range`, written over whatever they had: plain text first,
@@ -300,6 +307,7 @@ enum NotepadStyle {
         case .type: .systemPurple
         }
     }
+    #endif
 
     /// The struck-through prompts among the whole lines of `range`, which must be whole prompts.
     static func strikes(in ns: NSString, range: NSRange, fences: [Fence], returns: Int) -> [NSRange] {
@@ -312,6 +320,7 @@ enum NotepadStyle {
             .filter(\.isDone).map(\.range)
     }
 
+    #if canImport(AppKit)
     /// Whether anything in `range` is struck through now — a prompt or a ticked task.
     static func hasStrike(in storage: NSAttributedString, range: NSRange) -> Bool {
         guard range.length > 0 else { return false }
@@ -321,6 +330,7 @@ enum NotepadStyle {
         }
         return found
     }
+    #endif
 
     // MARK: Blocks
 
@@ -397,6 +407,7 @@ enum NotepadStyle {
     }
 }
 
+#if canImport(AppKit)
 /// Keeps the notepad's look in step with its text, drawing again only what an edit made stale
 /// (see `NotepadStyle`). It is the text storage's delegate: every change of characters — typing,
 /// a paste, undo, text a composition is still marking — is noted as it happens, the fence lines
@@ -702,3 +713,4 @@ final class NotepadLayoutManager: NSLayoutManager {
                              invalidatedRange: NSUnionRange(invalidatedCharRange, newCharRange))
     }
 }
+#endif

@@ -45,3 +45,39 @@ jobs:
       # runs it against the shell script it replaces, byte for byte.
       - name: Test the native hook forwarder
         run: sh scripts/test-hook-helper.sh
+
+  linux:
+    # The Linux frontend (linux/README.md): the shared logic and its tests on Linux,
+    # then the app itself under Xvfb, driven through the control API and real hooks.
+    runs-on: ubuntu-24.04
+    container: swift:6.2-noble
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GTK 4, VTE and the test tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            libgtk-4-dev libvte-2.91-gtk4-dev pkg-config xvfb xauth imagemagick dbus-x11 \
+            libnotify-bin tmux zsh git procps adwaita-icon-theme librsvg2-common python3 \
+            netcat-openbsd xdotool fonts-dejavu-core
+
+      - name: Build
+        run: cd linux && ./scripts/link-shared.sh && swift build
+
+      - name: Test the shared logic on Linux
+        run: cd linux && swift test
+
+      - name: Run the app (control API, hooks, states)
+        run: bash linux/scripts/e2e.sh
+
+      - name: Package
+        run: bash linux/scripts/package.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: planchette-linux
+          path: |
+            linux/dist/*.tar.gz
+            linux/.out/

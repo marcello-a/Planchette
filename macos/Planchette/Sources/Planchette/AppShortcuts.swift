@@ -1,4 +1,9 @@
+import Foundation
+#if canImport(SwiftUI)
+#if canImport(SwiftUI)
 import SwiftUI
+#endif
+#endif
 
 /// The app's menu shortcuts, and the user's changes to them (Settings → Shortcuts).
 ///
@@ -40,6 +45,7 @@ struct KeyCombo: Hashable {
 
     private var keySymbol: String { Self.namedKeys[key] ?? key.uppercased() }
 
+    #if canImport(SwiftUI)
     var keyboardShortcut: KeyboardShortcut {
         let equivalent: KeyEquivalent
         switch key {
@@ -56,6 +62,7 @@ struct KeyCombo: Hashable {
         if modifiers.contains(.control) { flags.insert(.control) }
         return KeyboardShortcut(equivalent, modifiers: flags)
     }
+    #endif
 
     /// The same keys as a search shortcut chord, to compare with the search's own keys.
     var asSearchChord: SearchShortcut? {
@@ -185,9 +192,11 @@ struct ShortcutBook: Equatable {
         return action.defaultCombo
     }
 
+    #if canImport(SwiftUI)
     func keyboardShortcut(for action: ShortcutAction) -> KeyboardShortcut? {
         combo(for: action)?.keyboardShortcut
     }
+    #endif
 
     func isChanged(_ action: ShortcutAction) -> Bool { overrides[action] != nil }
 
@@ -369,9 +378,11 @@ enum FixedShortcut: CaseIterable, Identifiable {
     }
 }
 
+#if canImport(SwiftUI)
 extension View {
     /// The menu item's key, as Settings → Shortcuts has it now; none when it was removed.
     func shortcut(_ action: ShortcutAction, _ book: ShortcutBook) -> some View {
         keyboardShortcut(book.keyboardShortcut(for: action))
     }
 }
+#endif

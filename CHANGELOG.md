@@ -8,6 +8,15 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 
 ## [Unreleased]
 
+### Added
+- **Planchette runs on Linux (preview).** A GTK 4 window with VTE terminals around the same
+  logic as the Mac app: projects, tabs and split panes, the attention states from Claude Code's
+  hooks and the screen rules, durable tmux terminals, restore, the notifications panel, the quick
+  switcher, find, desktop notifications, the control API and the `planchette` CLI. Install from
+  the `linux-<arch>.tar.gz` with `./install.sh`. The notepad, the Jira, to-do and Reviews panels,
+  auto-update and the end of a shell command (OSC 133) are not there yet — `linux/README.md` lists
+  what is and is not.
+
 ### Changed
 - **Hooks cost about a sixth of the CPU.** Claude Code runs Planchette's hook on every tool
   call of every agent. It was a shell script that started `cat` and `nc` each time, 15 to 17 ms
