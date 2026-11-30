@@ -11,6 +11,7 @@ final class MainWindow {
     let model = NSWindow()
     let windowID: UUID
     var onClosed: ((UUID) -> Void)?
+    var isLastWindow: (() -> Bool)?
 
     private unowned let appState: AppState
     private let sidebarList: Widget
@@ -27,6 +28,8 @@ final class MainWindow {
     private var areaSignature = ""
     private var inboxSignature = ""
     private var closing = false
+    /// A context menu is open: the sidebar is not rebuilt under it.
+    private var menuOpen = false
 
     init(app: UnsafeMutablePointer<GtkApplication>, appState: AppState, windowID: UUID) {
         self.appState = appState
@@ -186,6 +189,11 @@ final class MainWindow {
         }
         onBool(raw(window), "close-request") { [weak self] in
             guard let self, !self.closing else { return false }
+            // The last window is the app: quitting asks first, and a cancel keeps it open.
+            if self.isLastWindow?() == true {
+                PlanchetteLinuxApp.shared.quit()
+                return true
+            }
             self.closing = true
             self.detachTerminals(in: self.terminalArea)
             self.onClosed?(self.windowID)
@@ -193,8 +201,8 @@ final class MainWindow {
         }
         let keys = gtk_event_controller_key_new()!
         gtk_event_controller_set_propagation_phase(keys, GTK_PHASE_CAPTURE)
-        onKeyPressed(raw(keys)) { [weak self] keyval, _, state in
-            self?.handleKey(keyval, state) ?? false
+        onKeyPressed(raw(keys)) { [weak self] keyval, keycode, state in
+            self?.handleKey(ShortcutKeys.latin(keyval: keyval, keycode: keycode), state) ?? false
         }
         gtk_widget_add_controller(window, keys)
     }
@@ -231,8 +239,15 @@ final class MainWindow {
         case GDK_KEY_e: appState.splitInKeyWindow(edge: .bottom)
         case GDK_KEY_k: appState.showQuickSwitcher()
         case GDK_KEY_f: startFind()
-        case GDK_KEY_c: frontTerminal.map { vte_terminal_copy_clipboard_format(cast(raw($0.widget)), VTE_FORMAT_TEXT) }
-        case GDK_KEY_v: frontTerminal.map { vte_terminal_paste_clipboard(cast(raw($0.widget))) }
+        // Copy and paste belong to the terminal only while it has the keyboard; in the
+        // find field they are the field's.
+        case GDK_KEY_c, GDK_KEY_v:
+            guard let terminal = focusedTerminal else { return false }
+            if Int32(key) == GDK_KEY_c {
+                vte_terminal_copy_clipboard_format(cast(raw(terminal.widget)), VTE_FORMAT_TEXT)
+            } else {
+                vte_terminal_paste_clipboard(cast(raw(terminal.widget)))
+            }
         case GDK_KEY_i:
             let on = gtk_toggle_button_get_active(cast(raw(inboxButton))) == 0
             gtk_toggle_button_set_active(cast(raw(inboxButton)), on ? 1 : 0)
@@ -240,6 +255,11 @@ final class MainWindow {
         default: return false
         }
         return true
+    }
+
+    /// The terminal that has the keyboard, if one does.
+    private var focusedTerminal: TerminalView? {
+        TerminalRegistry.shared.all.first { gtk_widget_has_focus($0.widget) != 0 }
     }
 
     private var frontTerminal: TerminalView? {
@@ -307,7 +327,7 @@ final class MainWindow {
                 signature += "\(session.id)\(appState.tabName(for: session))\(session.state.rawValue)\(session.seen)\(appState.isMuted(session));"
             }
         }
-        guard signature != sidebarSignature else { return }
+        guard signature != sidebarSignature, !menuOpen else { return }
         sidebarSignature = signature
 
         while let row = gtk_widget_get_first_child(sidebarList) {
@@ -404,6 +424,10 @@ final class MainWindow {
     private func showMenu(_ items: [(String, () -> Void)], on anchor: Widget, x: Double, y: Double) {
         guard !items.isEmpty else { return }
         let popover = gtk_popover_new()!
+        // Our own reference: a rebuild of the row can unparent (and would free) the
+        // popover before the idle below runs.
+        g_object_ref_sink(raw(popover))
+        menuOpen = true
         let list = box(GTK_ORIENTATION_VERTICAL, spacing: 2)
         for (title, action) in items {
             let item = button(label: title, css: ["flat", "menu-item"]) {
@@ -416,7 +440,15 @@ final class MainWindow {
         gtk_widget_set_parent(popover, anchor)
         var rect = GdkRectangle(x: Int32(x), y: Int32(y), width: 1, height: 1)
         gtk_popover_set_pointing_to(cast(raw(popover)), &rect)
-        on(raw(popover), "closed") { idle { gtk_widget_unparent(popover) } }
+        on(raw(popover), "closed") { [weak self] in
+            idle {
+                if gtk_widget_get_parent(popover) != nil { gtk_widget_unparent(popover) }
+                g_object_unref(raw(popover))
+                self?.menuOpen = false
+                self?.sidebarSignature = ""
+                self?.refresh()
+            }
+        }
         gtk_popover_popup(cast(raw(popover)))
     }
 
@@ -432,7 +464,7 @@ final class MainWindow {
             tab.leaves.map { id in
                 "\(id)\(appState.sessions[id].map { appState.tabName(for: $0) + $0.state.rawValue } ?? "")"
             }.joined(separator: ",") + (tab == front ? "*" : "")
-        }.joined(separator: "|") + group.id.uuidString
+        }.joined(separator: "|") + group.id.uuidString + (group.activeSessionID?.uuidString ?? "")
         guard signature != tabsSignature else { return }
         tabsSignature = signature
         clear(tabBar)
@@ -487,7 +519,7 @@ final class MainWindow {
         }
         if let active = group.activeSessionID, let view = TerminalRegistry.shared.existingView(active),
            gtk_widget_has_focus(view.widget) == 0, gtk_window_is_active(cast(raw(window))) != 0,
-           !QuickSwitcher.shared.isOpen, gtk_widget_get_visible(findBar) == 0 {
+           !QuickSwitcher.shared.isOpen, !menuOpen, gtk_widget_get_visible(findBar) == 0 {
             view.focus()
         }
     }
@@ -529,17 +561,8 @@ final class MainWindow {
     /// registry holds a reference, and the next layout puts it back.
     private func detachTerminals(in container: Widget) {
         for view in TerminalRegistry.shared.all {
-            guard let parent = gtk_widget_get_parent(view.widget) else { continue }
-            guard isInside(parent, container) else { continue }
-            if g_type_check_instance_is_a(cast(raw(parent)), gtk_paned_get_type()) != 0 {
-                if gtk_paned_get_start_child(OpaquePointer(parent)) == view.widget {
-                    gtk_paned_set_start_child(OpaquePointer(parent), nil)
-                } else {
-                    gtk_paned_set_end_child(OpaquePointer(parent), nil)
-                }
-            } else if g_type_check_instance_is_a(cast(raw(parent)), gtk_box_get_type()) != 0 {
-                gtk_box_remove(cast(raw(parent)), view.widget)
-            }
+            guard let parent = gtk_widget_get_parent(view.widget), isInside(parent, container) else { continue }
+            detach(view.widget)
         }
     }
 

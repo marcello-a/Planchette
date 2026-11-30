@@ -1,8 +1,6 @@
 import Foundation
 #if canImport(SwiftUI)
-#if canImport(SwiftUI)
 import SwiftUI
-#endif
 #endif
 
 /// Attention state of a terminal session — the heart of Planchette.

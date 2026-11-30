@@ -8,6 +8,24 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 
 ## [Unreleased]
 
+### Fixed
+- **Linux: closing a pane of a split no longer crashes the app,** and a context menu no longer
+  does when a terminal changes state under it.
+- **Linux: a question such as "Close this tab?" no longer freezes the app while it is open.**
+  Hook events, the control API and the terminal states went on hold until it was answered.
+  Escape now cancels it, and cancelling the quit question keeps the window open.
+- **Linux: find in a durable (tmux) terminal searches its whole history,** not only the screen.
+- **Linux: dev-server links get the right scheme,** also for a server on IPv6 `localhost` or one
+  slow to answer, and notifications whose text starts with "-" are shown again.
+- **Linux: the idle app wakes about 5 times a second instead of 108.** It only runs when a
+  terminal, a hook or a timer has something for it.
+- **Linux: shortcuts work on non-Latin keyboard layouts** (Cyrillic, Greek, Hebrew): Ctrl+Shift+T
+  is the key with the T on it, whatever it types.
+- **Linux: a logout, shutdown or `kill` saves the workspace** and removes the app's socket, as a
+  quit does.
+- **Linux: `sudo ./install.sh` installs to `/usr/local`,** and the app menu entry starts the
+  installed app wherever it is.
+
 ## [0.2.57] — 2026-11-30
 
 ### Added

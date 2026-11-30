@@ -11,7 +11,7 @@ are the same code.
 Download `planchette-<version>-linux-<arch>.tar.gz` (x86_64 or aarch64) from the
 [releases](https://github.com/marcello-a/Planchette/releases) — check it against its
 `.sha256` (`sha256sum -c`) — unpack it, run `./install.sh`
-(installs to `~/.local`; `sudo ./install.sh /usr/local` for everyone). Then start
+(installs to `~/.local`; `sudo ./install.sh` installs to `/usr/local` for everyone). Then start
 **Planchette** from the app menu, or `planchette-app [folder…]` from a shell — each
 folder opens as a project.
 
@@ -47,6 +47,9 @@ The macOS menu keys with **Ctrl+Shift** in place of ⌘ — Ctrl alone belongs t
 | Ctrl+, | settings |
 | Ctrl+Shift+Q | quit |
 | Ctrl+Tab, Ctrl+Shift+Tab | next tab, next project |
+
+The shortcuts work on any layout: on a Cyrillic, Greek or Hebrew layout they are the keys
+where the Latin letters are (`ShortcutKeys`).
 | Alt+1…9 | tab 1…9 |
 | Ctrl+click on `path:line` | open the file at that line in the project's IDE |
 
@@ -97,8 +100,12 @@ linux/
   them (libproc → `/proc`, kqueue → `poll`, `getpeereid` → `SO_PEERCRED`) or Linux types
   with the macOS names (`NSApp`, `NSAlert`, `NSWindow`, `ObservableObject`,
   `@Published`, `TerminalRegistry`, `NotificationService`, `Keychain`, `IDEs`).
-- **The run loop.** GTK runs the main loop; Foundation's main run loop (timers, the main
-  queue, the main actor) is pumped from a GLib timeout every 8 ms (`PlanchetteLinuxApp`).
+- **The run loop.** GTK runs the main loop; Foundation's main thread work runs inside it
+  only when there is any (`FoundationPump`): a GLib source on libdispatch's main-queue
+  event fd (the main queue, the main actor) and one timeout set to the next due `Timer`.
+  An idle app wakes about 5 times a second (`scripts/idle.sh`; it was 108 with a fixed
+  8 ms tick). Main-queue code must never spin a nested loop — alerts from async code are
+  shown without blocking (`ModalAlert`).
 - **Redraw.** Every `@Published` write calls `objectWillChange`; the window redraws once
   per main-loop pass, and each part (sidebar, tab bar, split tree, notifications) only
   when what it shows changed.
@@ -112,7 +119,8 @@ docker build -t planchette-linux-dev linux       # once: Swift 6.2 + GTK 4 + VTE
 linux/scripts/build.sh                           # swift build
 linux/scripts/build.sh swift test                # the shared unit tests (458)
 linux/scripts/build.sh bash scripts/e2e.sh       # the app under Xvfb: API, hooks, states
-linux/scripts/build.sh bash scripts/ui.sh        # real key presses: splits, switcher, find
+linux/scripts/build.sh bash scripts/ui.sh        # real key presses: splits, switcher, find, dialogs, layouts
+linux/scripts/build.sh bash scripts/idle.sh      # main-thread wake-ups of the idle app
 linux/scripts/build.sh bash scripts/package.sh   # → linux/dist/*.tar.gz
 docker run --rm -v "$PWD/linux:/w" ubuntu:24.04 bash /w/scripts/test-install.sh
 ```

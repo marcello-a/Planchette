@@ -49,7 +49,13 @@ jobs:
   linux:
     # The Linux frontend (linux/README.md): the shared logic and its tests on Linux,
     # then the app itself under Xvfb, driven through the control API and real hooks.
-    runs-on: ubuntu-24.04
+    # Both architectures, on the runners and in the container release.yml's
+    # linux-release uses: what a release builds is what every pull request built.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
     container: swift:6.2-noble
     steps:
       - uses: actions/checkout@v4
@@ -60,7 +66,7 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             libgtk-4-dev libvte-2.91-gtk4-dev pkg-config xvfb xauth imagemagick dbus-x11 \
             libnotify-bin tmux zsh git procps adwaita-icon-theme librsvg2-common python3 \
-            netcat-openbsd xdotool fonts-dejavu-core
+            netcat-openbsd xdotool x11-xkb-utils fonts-dejavu-core
 
       - name: Build
         run: cd linux && ./scripts/link-shared.sh && swift build
@@ -71,13 +77,22 @@ jobs:
       - name: Run the app (control API, hooks, states)
         run: bash linux/scripts/e2e.sh
 
+      - name: Drive the UI with real keys (splits, switcher, find, dialogs, menus, layouts)
+        run: bash linux/scripts/ui.sh
+
+      - name: The idle app sleeps (main-thread wake-ups per second)
+        run: bash linux/scripts/idle.sh 20
+
       - name: Package
         run: bash linux/scripts/package.sh
+
+      - name: The packaged app starts
+        run: linux/dist/planchette-*/bin/planchette-app --version
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: planchette-linux
+          name: planchette-linux-${{ matrix.runner }}
           path: |
             linux/dist/*.tar.gz
             linux/.out/

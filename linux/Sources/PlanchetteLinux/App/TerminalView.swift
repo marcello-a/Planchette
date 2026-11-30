@@ -183,6 +183,11 @@ final class TerminalView {
             closed = true
             return
         }
+        // Closed before the shell came up: the widget is gone, and so must the shell be.
+        guard !closed else {
+            if pid > 0 { kill(pid, SIGHUP) }
+            return
+        }
         childPID = pid
         if let input = initialInput, !input.isEmpty { sendRaw(input) }
     }
@@ -252,6 +257,13 @@ final class TerminalView {
 
     func search(_ needle: String) {
         searchNeedle = needle
+        // A durable terminal shows tmux's alternate screen: VTE holds no scrollback of
+        // it, so tmux searches its own history (copy mode), as on macOS.
+        if isDurableTerminal {
+            let id = sessionID
+            if needle.isEmpty { tmux { Durable.endSearch(in: id) } } else { tmux { _ = Durable.search(needle, in: id) } }
+            return
+        }
         let escaped = NSRegularExpression.escapedPattern(for: needle)
         let regex = needle.isEmpty ? nil : vte_regex_new_for_search(escaped, -1, UInt32(PCRE2_CASELESS_FLAG | PCRE2_MULTILINE_FLAG), nil)
         vte_terminal_search_set_regex(vte, regex, 0)
@@ -261,16 +273,29 @@ final class TerminalView {
     }
 
     func navigateSearch(next forward: Bool) {
+        if isDurableTerminal {
+            let id = sessionID
+            tmux { Durable.step(older: !forward, in: id) }
+            return
+        }
         if forward { vte_terminal_search_find_next(vte) } else { vte_terminal_search_find_previous(vte) }
     }
 
     func endSearch() {
+        if isDurableTerminal {
+            let id = sessionID
+            tmux { Durable.endSearch(in: id) }
+        }
         searchNeedle = ""
         vte_terminal_search_set_regex(vte, nil, 0)
         NotificationCenter.default.post(name: .planchetteSurfaceSearch, object: nil,
                                         userInfo: ["sessionID": sessionID, "event": "end"])
     }
 }
+
+/// tmux runs off the main thread, one command after the other (a search, then its steps).
+private let tmuxQueue = DispatchQueue(label: "planchette.linux.tmux-search")
+private func tmux(_ work: @escaping () -> Void) { tmuxQueue.async(execute: work) }
 
 /// PCRE2 flags VTE takes (the header does not export them to Swift).
 let PCRE2_CASELESS_FLAG: Int = 0x0000_0008
@@ -354,10 +379,7 @@ final class TerminalRegistry {
     func close(_ id: UUID) {
         views[id]?.destroySurface()
         if let view = views[id] {
-            if let parent = gtk_widget_get_parent(view.widget) {
-                gtk_widget_unparent(view.widget)
-                _ = parent
-            }
+            detach(view.widget)
             g_object_unref(raw(view.widget))
         }
         views[id] = nil

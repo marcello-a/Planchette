@@ -1,8 +1,6 @@
 import Foundation
 #if canImport(SwiftUI)
-#if canImport(SwiftUI)
 import SwiftUI
-#endif
 #endif
 
 /// The app's menu shortcuts, and the user's changes to them (Settings → Shortcuts).

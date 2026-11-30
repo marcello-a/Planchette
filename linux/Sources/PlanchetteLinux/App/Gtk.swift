@@ -178,6 +178,24 @@ func button(icon: String? = nil, label text: String? = nil, tooltip: String? = n
     return w
 }
 
+/// Take `w` out of its container the way the container expects. GtkPaned keeps its
+/// own pointers to its children, so a bare `gtk_widget_unparent` would leave it
+/// pointing at a widget that may be freed next.
+func detach(_ w: Widget) {
+    guard let parent = gtk_widget_get_parent(w) else { return }
+    if g_type_check_instance_is_a(cast(raw(parent)), gtk_paned_get_type()) != 0 {
+        if gtk_paned_get_start_child(OpaquePointer(parent)) == w {
+            gtk_paned_set_start_child(OpaquePointer(parent), nil)
+        } else if gtk_paned_get_end_child(OpaquePointer(parent)) == w {
+            gtk_paned_set_end_child(OpaquePointer(parent), nil)
+        }
+    } else if g_type_check_instance_is_a(cast(raw(parent)), gtk_box_get_type()) != 0 {
+        gtk_box_remove(cast(raw(parent)), w)
+    } else {
+        gtk_widget_unparent(w)
+    }
+}
+
 /// Remove every child of a GtkBox.
 func clear(_ container: Widget) {
     while let child = gtk_widget_get_first_child(container) {

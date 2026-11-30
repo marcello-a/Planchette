@@ -8,6 +8,9 @@ cd "$root/linux"
 out="$root/linux/.out"; mkdir -p "$out"
 export PLANCHETTE_STATE_DIR=/tmp/pl-state HOME=/tmp/pl-home SHELL=/bin/bash GTK_A11Y=none
 rm -rf "$PLANCHETTE_STATE_DIR" "$HOME"; mkdir -p "$HOME/project-a" "$PLANCHETTE_STATE_DIR"
+pkill -TERM -f "^.build/debug/Planchette" 2>/dev/null; sleep 0.5   # an app an earlier run left
+rm -f /tmp/planchette-*.sock   # a socket another run left must not be taken for ours
+pkill -x tmux 2>/dev/null; sleep 0.3   # durable terminals of an earlier run outlive it, on purpose
 Xvfb :99 -screen 0 1400x900x24 >/dev/null 2>&1 &
 export DISPLAY=:99 GDK_BACKEND=x11 GSK_RENDERER=cairo
 sleep 1
@@ -50,8 +53,9 @@ cli session new --cwd "$HOME" --project-id "$(cli project list | python3 -c 'imp
   && echo "PASS session.new" || { echo "FAIL session.new"; fail=1; }
 sleep 1.5; import -window root "$out/two-terminals.png"
 ps -eo pid,ppid,args --forest | grep -v "ps -eo" > "$out/ps.txt"; for p in $(pgrep -x bash); do echo "$p $(readlink /proc/$p/cwd)" >> "$out/ps.txt"; done
-kill $app; wait $app 2>/dev/null
+pkill -TERM -f "^.build/debug/Planchette" ; wait $app 2>/dev/null
 test -s "$PLANCHETTE_STATE_DIR/state.json" && echo "PASS state saved" || { echo "FAIL state saved"; fail=1; }
+[ ! -e "$PLANCHETTE_SOCKET" ] && echo "PASS SIGTERM quits cleanly (socket removed)" || { echo "FAIL socket left after SIGTERM"; fail=1; }
 # Restart on the same state: both terminals come back, and a durable one re-attaches
 # to the shell that kept running in tmux (its scrollback is still there).
 dbus-run-session -- .build/debug/Planchette >"$out/e2e-restore.log" 2>&1 &
@@ -61,9 +65,10 @@ export PLANCHETTE_SOCKET="$sock"
 sleep 3
 count=$(cli session list | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["result"]["sessions"]))')
 [ "$count" = 2 ] && echo "PASS restore ($count terminals)" || { echo "FAIL restore ($count)"; fail=1; }
-cli session read --id "$sid" --lines 40 | grep -q "planchette-42" && echo "PASS durable terminal kept its output" \
+cli session read --id "$sid" --lines 40 > "$out/restore-read.json"
+grep -q "planchette-42" "$out/restore-read.json" && echo "PASS durable terminal kept its output" \
   || { echo "FAIL durable output"; fail=1; }
 import -window root "$out/restored.png"
-kill $app; wait $app 2>/dev/null
+pkill -TERM -f "^.build/debug/Planchette"; wait $app 2>/dev/null   # the app, not only dbus-run-session
 echo "--- log"; grep -v "a11y\|accessibility" "$out/e2e.log" | tail -15
 exit $fail

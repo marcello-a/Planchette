@@ -262,6 +262,14 @@ enum DevServerScanner {
         return best?.url
     }
 
+    #if os(Linux)
+    /// Which scheme a port speaks: `LinuxNet.probeScheme`, the same test by a
+    /// ClientHello of its own (Foundation on Linux cannot accept a self-signed
+    /// certificate).
+    static func probeScheme(port: Int, timeout: TimeInterval = 1.5) -> String {
+        LinuxNet.probeScheme(port: port, timeout: timeout)
+    }
+    #else
     /// Which scheme a port speaks, asked by connecting to it.
     ///
     /// Needed because the server's banner is often out of reach: it runs in an
@@ -276,11 +284,6 @@ enum DevServerScanner {
     /// not "is this port trustworthy", and every local dev certificate is
     /// self-signed. Nothing is read from the response, and only localhost is
     /// ever contacted.
-    #if os(Linux)
-    static func probeScheme(port: Int, timeout: TimeInterval = 1.5) -> String {
-        LinuxNet.probeScheme(port: port, timeout: timeout)
-    }
-    #else
     static func probeScheme(port: Int, timeout: TimeInterval = 1.5) -> String {
         guard let url = URL(string: "https://localhost:\(port)/") else { return "http" }
         let delegate = AnyCertificate()

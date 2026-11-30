@@ -25,7 +25,8 @@ rm -rf "$stage" && mkdir -p "$stage/bin" "$stage/libexec/planchette" "$stage/sha
   "$stage/share/applications" "$stage/share/icons/hicolor/512x512/apps"
 install -m 755 "$bin" "$stage/bin/planchette-app"
 strip "$stage/bin/planchette-app" 2>/dev/null || true
-sh "$root/hook/build-hook-helper.sh" "$stage/libexec/planchette/planchette-hook"
+# --no-werror: a release must not stop on a warning a newer compiler adds (as package.sh on macOS).
+sh "$root/hook/build-hook-helper.sh" --no-werror "$stage/libexec/planchette/planchette-hook"
 
 res="$stage/share/planchette"
 touch "$res/.bundle"

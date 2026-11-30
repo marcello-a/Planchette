@@ -183,7 +183,10 @@ Building the helper needs only the Xcode / Command Line Tools `clang`.
 A release also carries the Linux preview: `release.yml`'s `linux-release` job builds
 `planchette-<version>-linux-x86_64.tar.gz` and `-aarch64.tar.gz` (each with a `.sha256`)
 from the release's tag with `linux/scripts/package.sh` and attaches them once the macOS
-assets are up. It never touches `SHA256SUMS` or the macOS files; keep Linux asset names
+assets are up — only for a release that run made itself. A release published another
+way (from a Mac with `scripts/release.sh`, or one whose Linux job failed) gets its
+tarballs from a manual run of the workflow with `linux_tag` set (e.g. `v0.2.57`), which
+builds only the Linux job. It never touches `SHA256SUMS` or the macOS files; keep Linux asset names
 clear of the suffixes the updater matches (`.zip`, `.dmg`, `SHA256SUMS`, `screen-rules.json`).
 
 `scripts/install.sh` is the user-facing counterpart: it pulls the latest release,
