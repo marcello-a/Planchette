@@ -8,6 +8,8 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 
 ## [Unreleased]
 
+## [0.2.58] — 2026-11-30
+
 ### Fixed
 - **Linux: closing a pane of a split no longer crashes the app,** and a context menu no longer
   does when a terminal changes state under it.
