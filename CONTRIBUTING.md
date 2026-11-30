@@ -180,6 +180,12 @@ helper, universal and signed in `Contents/Helpers`, and the shell script) and th
 `planchette` CLI, the screen rules, the hint pictures and the default `review-pr` skill.
 Building the helper needs only the Xcode / Command Line Tools `clang`.
 
+A release also carries the Linux preview: `release.yml`'s `linux-release` job builds
+`planchette-<version>-linux-x86_64.tar.gz` and `-aarch64.tar.gz` (each with a `.sha256`)
+from the release's tag with `linux/scripts/package.sh` and attaches them once the macOS
+assets are up. It never touches `SHA256SUMS` or the macOS files; keep Linux asset names
+clear of the suffixes the updater matches (`.zip`, `.dmg`, `SHA256SUMS`, `screen-rules.json`).
+
 `scripts/install.sh` is the user-facing counterpart: it pulls the latest release,
 verifies it against `SHA256SUMS`, installs it and clears the quarantine flag.
 Keep it working when the release assets change — the README points people at it

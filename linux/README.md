@@ -8,7 +8,9 @@ are the same code.
 
 ## Install
 
-Download `planchette-<version>-linux-<arch>.tar.gz`, unpack it, run `./install.sh`
+Download `planchette-<version>-linux-<arch>.tar.gz` (x86_64 or aarch64) from the
+[releases](https://github.com/marcello-a/Planchette/releases) — check it against its
+`.sha256` (`sha256sum -c`) — unpack it, run `./install.sh`
 (installs to `~/.local`; `sudo ./install.sh /usr/local` for everyone). Then start
 **Planchette** from the app menu, or `planchette-app [folder…]` from a shell — each
 folder opens as a project.
