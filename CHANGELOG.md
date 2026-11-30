@@ -8,6 +8,8 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 
 ## [Unreleased]
 
+## [0.2.57] — 2026-11-30
+
 ### Added
 - **Planchette runs on Linux (preview).** A GTK 4 window with VTE terminals around the same
   logic as the Mac app: projects, tabs and split panes, the attention states from Claude Code's
