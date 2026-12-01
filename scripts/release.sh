@@ -27,7 +27,11 @@ VERSION="${1:-}"
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 [ "$BRANCH" = "master" ] || [ "$BRANCH" = "main" ] || {
     echo "error: releases are cut from master/main (you're on $BRANCH)" >&2; exit 1; }
-[ -z "$(git status --porcelain)" ] || { echo "error: working tree not clean" >&2; exit 1; }
+# Changes inside a submodule do not count: building GhosttyKit applies Planchette's
+# patches to vendor/ghostty (scripts/apply-ghostty-patches.sh) on purpose. A submodule
+# moved to another commit still does.
+DIRTY="$(git status --porcelain --ignore-submodules=dirty)"
+[ -z "$DIRTY" ] || { echo "error: working tree not clean:" >&2; echo "$DIRTY" >&2; exit 1; }
 
 TAG="v$VERSION"
 # A rerun after a failure further down (the build, the upload) finds its own tag
