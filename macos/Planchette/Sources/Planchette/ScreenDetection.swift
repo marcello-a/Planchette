@@ -291,7 +291,10 @@ enum ScreenDetector {
         // 5: claude_spinner reads the live status line. Claude Code 2.1.301 prints
         // no "esc to interrupt" in the footer of a turn in auto mode, so the footer
         // alone read a working turn as an idle prompt and freed it.
-        version: 5,
+        // 6: rules for the agents beyond Claude Code — the question each one shows, the
+        // footer of a turn in flight, the idle prompt — read off their source (2026-12).
+        // English only: Qwen Code translates its UI, and the rules then never match.
+        version: 6,
         engine: ScreenRuleSet.engineVersion,
         agents: [
             AgentKind.claude.rawValue: [
@@ -379,10 +382,80 @@ enum ScreenDetector {
                            "enter to select", "to navigate", "what should claude do"]),
             ],
             AgentKind.codex.rawValue: [],
+            // Gemini CLI: no hook says a turn ended on Esc, an API error or a refused tool —
+            // the idle prompt does. Its questions come with a hook too.
+            AgentKind.gemini.rawValue: agentRules(
+                "gemini",
+                blocked: [["allow once", "allow for this session"], ["no, suggest changes (esc)"]],
+                working: ["esc to cancel"],
+                idle: [["type your message or @path/to/file"]]),
+            AgentKind.qwen.rawValue: agentRules(
+                "qwen",
+                blocked: [["yes, allow once"], ["waiting for user confirmation"], ["no, suggest changes (esc)"]],
+                working: ["esc to cancel"],
+                idle: [["type your message or @path/to/file"]]),
+            // Cursor CLI has no hook for a question: the screen is the only one to see it.
+            AgentKind.cursor.rawValue: agentRules(
+                "cursor",
+                blocked: [["run (once)"], ["reject & propose changes"], ["waiting for approval..."],
+                          ["waiting for decision (y/n/p)"]],
+                working: ["ctrl+c to stop"],
+                idle: [["add a follow-up"], ["plan, search, build anything"]]),
+            AgentKind.vibe.rawValue: agentRules(
+                "vibe",
+                blocked: [["waiting for approval"], ["allow for remainder of this session"]],
+                working: ["to interrupt"]),
+            // Cline: no hook for a question either.
+            AgentKind.cline.rawValue: agentRules(
+                "cline",
+                blocked: [["approve tool call?"], ["cline needs permission"], ["cline is asking a question"]],
+                working: ["(esc to cancel)"],
+                idle: [["ask anything..."], ["plan something..."]]),
+            AgentKind.copilot.rawValue: agentRules(
+                "copilot",
+                blocked: [["no, and tell copilot what to do differently"]]),
         ])
+
+    /// The rules of an agent other than Claude Code, all of one kind: a question on screen
+    /// (`blocked`, any group with all its strings), the footer of a turn in flight
+    /// (`working`, any one string, and no question), and the empty prompt (`idle`, any
+    /// group, and no footer). Under hook authority these raise a missed question, end an
+    /// answered one, and free a turn that ended without a hook (`fromScreen`).
+    private static func agentRules(
+        _ agent: String, blocked: [[String]], working: [String] = [], idle: [[String]] = []
+    ) -> [ScreenRule] {
+        let questionWords = blocked.flatMap { $0 }
+        var rules = [
+            ScreenRule(
+                id: "\(agent)_permission_prompt", state: .blocked, priority: 900,
+                tailLines: 12, any: blocked, visibleBlocker: true),
+        ]
+        if !working.isEmpty {
+            rules.append(ScreenRule(
+                id: "\(agent)_working", state: .working, priority: 600,
+                tailLines: 10, any: working.map { [$0] }, none: questionWords))
+        }
+        if !idle.isEmpty {
+            rules.append(ScreenRule(
+                id: "\(agent)_idle_prompt", state: .idle, priority: 500,
+                // The input box and its placeholder are there during a turn too, below
+                // the line that says it runs: the tail must reach that line, also in a
+                // narrow pane that wraps the footer.
+                tailLines: 12, any: idle, none: working + questionWords, idlePrompt: true))
+        }
+        return rules
+    }
 }
 
 extension AttentionState {
+    /// Whether the agent's idle prompt frees a terminal in `current`. A running turn, for
+    /// every agent. A question too, except Claude's: a refused tool or an Esc at Gemini's
+    /// or Qwen's dialog sends no hook at all, and the empty prompt is all that is left.
+    /// (An agent's idle rule never matches while its question is on screen.)
+    static func endsAtIdlePrompt(agent: AgentKind, current: AttentionState) -> Bool {
+        current == .running || (agent != .claude && current == .waiting)
+    }
+
     /// Reconcile a screen reading with what the hooks already told us.
     ///
     /// - `hookAuthority` is true when a full-lifecycle agent (Claude Code) has a
@@ -419,7 +492,9 @@ extension AttentionState {
         current: AttentionState,
         raisedByScreen: Bool = false
     ) -> AttentionState? {
-        if !hookAuthority, raisedByScreen, current == .waiting, screen == nil {
+        // Claude Code reports every end of a question; the other agents do not always (a
+        // refused tool, an Esc), so the screen may take back its own question there.
+        if !hookAuthority || agent != .claude, raisedByScreen, current == .waiting, screen == nil {
             return .free
         }
         guard let screen, !screen.skipStateUpdate else { return nil }
@@ -437,7 +512,7 @@ extension AttentionState {
             // without a hook (an abort before any output, a lost Stop). Nothing
             // was produced to review, so it is free, not ready — and only a
             // running turn: a waiting one asks through a dialog.
-            if screen.idlePrompt { return current == .running ? .free : nil }
+            if screen.idlePrompt { return endsAtIdlePrompt(agent: agent, current: current) ? .free : nil }
             // A question that was answered. The permission was granted (no hook says
             // so) and the tool runs: the dialog is gone and the footer of a live turn
             // is there. Only a `waiting` — a running terminal is already right, and

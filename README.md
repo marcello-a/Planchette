@@ -91,6 +91,7 @@ the old workspace (`state-previous.json`) instead of deleting it. Saved arrangem
 | Projects, folders, tabs and their splits, windows, tags, colors, notes, settings | kept | kept |
 | What each terminal printed, and the line you were typing at its prompt | kept | kept |
 | A Claude conversation | resumed with `claude --resume` — in a durable terminal it never stopped | resumed with `claude --resume` |
+| Another agent's conversation (Codex, Gemini, Qwen, Copilot, Cursor, Grok, Kimi, Cline) | resumed with its own command (`gemini --resume <id>`, …) — in a durable terminal it never stopped | resumed with its own command |
 | A dev server or other startup command | started again — in a durable terminal it never stopped | started again |
 
 No terminal app can keep a process alive through a reboot. What *can* survive an update or a crash
@@ -179,6 +180,8 @@ one prerequisite exists — nothing to configure:
 | **tmux** — `brew install tmux` | **Durable terminals.** Agents survive quit, crash and *Install & Relaunch*: the shell runs in a private tmux server that outlives the app, and reopening re-attaches to the **live** session — the turn keeps running — instead of merely resuming a conversation. On by default as soon as tmux is found. ⌘F searches tmux's history for them. |
 | **Claude Code** | **Live states with zero setup.** Planchette installs its hooks into `~/.claude/settings.json` on first launch. Every color in the sidebar — running, waiting, error, done — comes straight from the agent. Tabs take their names from Claude's own name for the conversation. |
 | **Codex** | Recognized too: a hook claims the terminal (auto-installed into `~/.codex/hooks.json` when `~/.codex` exists), and screen detection reads the states off its TUI. |
+| **Gemini CLI, Qwen Code, Copilot CLI, Grok, Mistral Vibe, Kimi Code, Droid, Auggie, Cline** | **The same live states.** Planchette writes its hooks into each agent's own config when the agent's folder exists (`~/.gemini`, `~/.qwen`, `~/.copilot`, `~/.grok`, `~/.vibe`, `~/.kimi-code`, `~/.factory`, `~/.augment`, `~/.cline`); a question the agent's hooks do not report is read off its screen. Each agent's conversation comes back with its own resume command; Vibe, Droid and Auggie get their scrollback back instead. **Cursor CLI** runs Planchette's Claude hooks and is recognized by them. |
+| **Any model behind Claude Code** | DeepSeek, Qwen, Kimi and GLM offer Anthropic-compatible endpoints (`ANTHROPIC_BASE_URL`): Claude Code on those models is Claude Code to Planchette, with everything above. |
 | **`claude` on your PATH** | **AI summaries** — one line per terminal saying what it is actually doing, via headless `claude -p` on your existing login. On by default; toggle in Settings → General. |
 | **`gh`** (GitHub CLI) | **Pull request pills.** The PR of each terminal's branch and its review state, on its row; click it to open the PR. It follows a `git checkout`, a `gh pr create` or a `cd` at once. **[Reviews](#reviews):** the PRs that ask for your review, in the right panel (icon left of the bell). |
 

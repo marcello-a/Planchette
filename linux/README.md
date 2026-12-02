@@ -58,7 +58,7 @@ where the Latin letters are (`ShortcutKeys`).
 | On Linux now | Not yet on Linux |
 |---|---|
 | Projects, terminals, tabs, split panes | The notepad |
-| Attention states from hooks (Claude Code, Codex) and the screen rules | Jira panel, to-do board, Reviews panel (their polls are shared, their views are not) |
+| Attention states from hooks (Claude Code, Codex, Gemini CLI, Qwen Code, Copilot CLI, Cursor CLI, Grok, Mistral Vibe, Kimi Code, Droid, Auggie, Cline) and the screen rules | Jira panel, to-do board, Reviews panel (their polls are shared, their views are not) |
 | Notifications panel, desktop notifications, the count in the window title | Project folders, colors and tags as editable UI; drag and drop |
 | Quick switcher (the shared `SearchRanking`) | Settings beyond language, appearance, restore and durable terminals; custom shortcuts; the Help tab |
 | Find in a terminal | Onboarding and feature hints |

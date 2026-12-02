@@ -354,7 +354,7 @@ Returned by every `session.*` command.
 | `path` | string | live working directory |
 | `state` | string | `running` · `waiting` · `ready` · `error` · `free`. A terminal whose turn ended while Claude still runs a shell or an agent in the background is `running` (Settings → Terminals → Status turns that off) |
 | `turn_state` | string | `ready` or `free`, present only when `state` is `running` for that reason: the state the turn itself is in. `session.prompt` and `session.wait` go by it |
-| `agent` | string | `claude` · `codex` · `none` |
+| `agent` | string | `claude` · `codex` · `gemini` · `qwen` · `copilot` · `cursor` · `grok` · `vibe` · `kimi` · `droid` · `auggie` · `cline` · `none` |
 | `seen` | bool | has its last report been looked at |
 | `main` | bool | marked as a main terminal: a star, and it stays under its project while the project is folded |
 | `task` | string | the last prompt submitted here (absent if none) |

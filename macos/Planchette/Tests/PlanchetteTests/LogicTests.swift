@@ -1501,13 +1501,14 @@ final class AgentIntegrationTests: XCTestCase {
     func testAgentKindParsesHookLabel() {
         XCTAssertEqual(AgentKind(hookLabel: "claude"), .claude)
         XCTAssertEqual(AgentKind(hookLabel: "Codex"), .codex)
-        XCTAssertEqual(AgentKind(hookLabel: "gemini"), .none)
+        XCTAssertEqual(AgentKind(hookLabel: "gemini"), .gemini)
+        XCTAssertEqual(AgentKind(hookLabel: "aider"), .none)
         XCTAssertEqual(AgentKind(hookLabel: nil), .none)
     }
 
-    // Only Claude Code reports every transition; anything else needs the screen
-    // to fill the gaps, which is what the fallback layer keys off.
-    func testOnlyClaudeReportsFullLifecycle() {
+    // Codex only claims its terminal, so the screen fills the gaps, which is what the
+    // fallback layer keys off. The hooked agents report their turns (`AgentHooksTests`).
+    func testCodexDoesNotReportFullLifecycle() {
         XCTAssertTrue(AgentKind.claude.reportsFullLifecycle)
         XCTAssertFalse(AgentKind.codex.reportsFullLifecycle)
         XCTAssertFalse(AgentKind.none.reportsFullLifecycle)

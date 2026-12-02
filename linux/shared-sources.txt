@@ -2,6 +2,8 @@
 # as they are. scripts/link-shared.sh turns this list into symlinks under
 # Sources/PlanchetteLinux/Shared — one source of truth for the logic.
 AgentEnvironment.swift
+AgentHookInstall.swift
+AgentHooks.swift
 AgentTitle.swift
 AIAssist.swift
 BackgroundTasks.swift

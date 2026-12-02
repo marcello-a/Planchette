@@ -352,6 +352,7 @@ final class TerminalRegistry {
                 startupCommand: session.startupCommand,
                 claudeSessionID: appState.restoreResumeIDs[session.id],
                 resumeClaude: session.resumeClaudeOnRestore,
+                agent: session.agentKind,
                 pendingInput: pending)
         }
 
