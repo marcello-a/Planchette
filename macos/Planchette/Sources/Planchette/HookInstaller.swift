@@ -45,9 +45,9 @@ enum HookInstaller {
     static let codexEvents = ["SessionStart"]
 
     /// Stable path for the hook forwarder — the native helper or the script, under
-    /// one name (see `deployHook`). Deliberately a space-free path under
-    /// ~/.planchette: agents run the hook command through the shell, and a
-    /// space (e.g. "Application Support") would break the unquoted path.
+    /// one name (see `deployHook`). Under ~/.planchette, not "Application Support":
+    /// agents run the hook command through the shell, so a path with a space must be
+    /// quoted (`hookCommand(path:label:)`), and only a home folder with one needs that.
     static var hookScriptURL: URL {
         planchetteDirectory.appendingPathComponent("planchette-hook")
     }
@@ -67,17 +67,78 @@ enum HookInstaller {
     /// The command an agent's config invokes: the script plus the agent label,
     /// so one script serves every agent and the app knows who spoke.
     static func hookCommand(for kind: AgentKind) -> String {
-        "\(hookScriptURL.path) \(kind.rawValue)"
+        hookCommand(path: hookScriptURL.path, label: kind.rawValue)
+    }
+
+    /// Pure: the command for the forwarder at `path`. Agents run it through a shell, so a
+    /// path the shell would split or read (a home folder with a space, a quote) is
+    /// single-quoted; any other path stays bare, so existing configs need no rewrite.
+    static func hookCommand(path: String, label: String) -> String {
+        let plain = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "/._-+@%:,~"))
+        let bare = path.unicodeScalars.allSatisfy { plain.contains($0) }
+        return "\(bare ? path : shellQuoted(path)) \(label)"
+    }
+
+    static func shellQuoted(_ text: String) -> String {
+        "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
     /// The script path out of a configured hook command (which now carries an
-    /// argument). Used to recognize our own entries in a foreign config.
+    /// argument). Used to recognize our own entries in a foreign config. The first word
+    /// as a shell reads it: quoted parts (`'…'`, `"…"`) and `\` escapes belong to it, so a
+    /// quoted path with a space is one word — read as two, it was never recognized and
+    /// every launch added another entry.
     static func scriptPath(ofCommand command: String) -> String {
-        String(command.split(separator: " ").first ?? "")
+        var word = ""
+        var quote: Character?
+        var escaped = false
+        for char in command.drop(while: { $0 == " " || $0 == "\t" }) {
+            if escaped {
+                // `\x` in double quotes keeps its backslash unless x is one of the four.
+                if quote == "\"", "$`\"\\".contains(char) { word.removeLast() }
+                word.append(char)
+                escaped = false
+                continue
+            }
+            if let open = quote {
+                if char == open {
+                    quote = nil
+                } else if char == "\\", open == "\"" {
+                    // In double quotes a backslash escapes only `$`, `` ` ``, `"`, `\`.
+                    escaped = true
+                    word.append(char)
+                } else {
+                    word.append(char)
+                }
+                continue
+            }
+            switch char {
+            case "'", "\"": quote = char
+            case "\\": escaped = true
+            case " ", "\t": return word
+            default: word.append(char)
+            }
+        }
+        return word
     }
 
     static func isPlanchetteCommand(_ command: String) -> Bool {
         (scriptPath(ofCommand: command) as NSString).lastPathComponent == "planchette-hook"
+            || isUnquotedLegacy(command, scriptPath: hookScriptURL.path)
+    }
+
+    /// Pure: whether `command` is what an older Planchette wrote for `scriptPath` without
+    /// quotes — the path, and at most its label — broken in the shell when the home folder
+    /// has a space, and replaced by the quoted form. Only that exact shape: a command of
+    /// the user's own that calls the forwarder (`bash -c "… planchette-hook claude; …"`, a
+    /// wrapper) is theirs, and is never stripped.
+    static func isUnquotedLegacy(_ command: String, scriptPath: String) -> Bool {
+        guard command.hasPrefix(scriptPath) else { return false }
+        let rest = command.dropFirst(scriptPath.count)
+        guard !rest.isEmpty else { return true }
+        guard rest.first == " " else { return false }
+        let label = rest.dropFirst()
+        return !label.isEmpty && label.allSatisfy { $0.isLetter && $0.isLowercase }
     }
 
     static func installIfNeeded() {

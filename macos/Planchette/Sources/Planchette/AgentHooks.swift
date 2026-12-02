@@ -52,8 +52,14 @@ enum AgentHooks {
         if agent != .claude { out["transcript_path"] = nil }
         let name = event["hook_event_name"] as? String ?? event["event"] as? String ?? ""
         let sessionID = event["session_id"] as? String ?? event["sessionId"] as? String
-            ?? event["conversation_id"] as? String ?? event["taskId"] as? String
+            ?? event["conversation_id"] as? String
         if let sessionID { out["session_id"] = sessionID }
+        if agent != .claude {
+            // The PR pill knows Claude Code's tools (`PullRequests.toolMayChangeGit`); a
+            // question is matched to its tool by name, so the name a notification's text
+            // gives is mapped the same way where it is read (`AppState.applyHookEvent`).
+            if let tool = event["tool_name"] as? String { out["tool_name"] = canonicalTool(tool) }
+        }
 
         func renamed(_ claudeName: String?) -> [String: Any]? {
             guard let claudeName else { return nil }
@@ -67,8 +73,15 @@ enum AgentHooks {
         }
 
         switch agent {
-        case .claude, .codex, .none, .droid:
-            // Claude Code's names already (Droid copies them).
+        case .claude, .codex, .none:
+            return out
+
+        case .droid:
+            // Claude Code's names. An Esc sends no `Stop`: an `idle_prompt` notice comes in
+            // its place (a failed turn sends a plain `Stop`).
+            if name == "Notification", event["notification_type"] as? String == "idle_prompt" {
+                return renamed("TurnCancelled")
+            }
             return out
 
         case .qwen:
@@ -164,8 +177,18 @@ enum AgentHooks {
             }
 
         case .auggie:
+            if out["message"] == nil, let text = event["notification_message"] as? String {
+                out["message"] = text
+            }
             switch name {
             case "PromptSubmit": return renamed("UserPromptSubmit")
+            // Every end of a turn is a `Stop`; its cause tells an Esc and a failure apart.
+            case "Stop":
+                switch event["agent_stop_cause"] as? String {
+                case "interrupted": return renamed("TurnCancelled")
+                case "error": return renamed("StopFailure")
+                default: return renamed("Stop")
+                }
             default: return renamed(name)
             }
 
@@ -173,6 +196,10 @@ enum AgentHooks {
             // Every Cline payload names its agent; a subagent also names its parent.
             let parent = event["parent_agent_id"] as? String ?? ""
             out["agent_id"] = parent.isEmpty ? nil : event["agent_id"]
+            // `taskId` names the conversation; `cline --id` takes the root session's id.
+            out["session_id"] = (event["sessionContext"] as? [String: Any])?["rootSessionId"] as? String
+            if let prompt = (event["userPromptSubmit"] as? [String: Any])?["prompt"] as? String { out["prompt"] = prompt }
+            if let error = event["error"] as? [String: Any] { out["error"] = error["message"] as? String }
             switch event["hookName"] as? String ?? name {
             case "agent_start", "agent_resume", "prompt_submit": return renamed("UserPromptSubmit")
             case "agent_end": return renamed("Stop")
@@ -181,6 +208,38 @@ enum AgentHooks {
             case "session_shutdown": return renamed("SessionEnd")
             default: return nil
             }
+        }
+    }
+
+    // MARK: Tool names
+
+    /// The other agents' tools under Claude Code's names, where one does the same thing: a
+    /// shell is `Bash` (its `command` is read the same way), a read, an edit or a search is
+    /// one of the tools that leave git alone. Anything else keeps its name.
+    static func canonicalTool(_ name: String) -> String {
+        switch name.lowercased() {
+        case "run_shell_command", "shell", "bash", "execute", "execute_command", "run_command",
+             "exec_command", "run_terminal_cmd", "terminal":
+            return "Bash"
+        case "read", "read_file", "read_many_files", "readfile", "readmanyfiles", "view", "cat":
+            return "Read"
+        case "write", "create", "write_file", "writefile", "create_file", "write_to_file", "save-file":
+            return "Write"
+        case "replace", "edit", "edit_file", "editfile", "str_replace", "strreplacefile", "apply_patch",
+             "applypatch", "replace_in_file", "multiedit", "multi_edit":
+            return "Edit"
+        case "grep", "search_file_content", "ripgrep", "search", "search_files", "grep_search":
+            return "Grep"
+        case "glob", "find", "find_files", "file_search":
+            return "Glob"
+        case "list_directory", "ls", "list_files", "list_dir":
+            return "LS"
+        case "web_fetch", "fetch", "webfetch", "fetchurl":
+            return "WebFetch"
+        case "google_web_search", "web_search", "websearch", "searchweb":
+            return "WebSearch"
+        default:
+            return name
         }
     }
 }

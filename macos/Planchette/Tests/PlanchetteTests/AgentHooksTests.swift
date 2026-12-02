@@ -119,7 +119,15 @@ final class AgentHooksTests: XCTestCase {
         XCTAssertEqual(state(.cline, ["hookName": "agent_abort"]), .free)
         XCTAssertEqual(state(.cline, ["hookName": "session_shutdown"]), .free)
         XCTAssertNil(state(.cline, ["hookName": "agent_end", "agent_id": "sub", "parent_agent_id": "main"]))
-        XCTAssertEqual(AgentHooks.normalize(.cline, ["hookName": "agent_end", "taskId": "t1"])?["session_id"] as? String, "t1")
+        // `cline --id` takes the root session's id, not the conversation's `taskId`.
+        let end = AgentHooks.normalize(.cline, ["hookName": "agent_end", "taskId": "conv_1",
+                                                "sessionContext": ["rootSessionId": "sess-9"]])
+        XCTAssertEqual(end?["session_id"] as? String, "sess-9")
+        XCTAssertNil(AgentHooks.normalize(.cline, ["hookName": "agent_end", "taskId": "conv_1"])?["session_id"])
+        let prompt = AgentHooks.normalize(.cline, ["hookName": "prompt_submit", "userPromptSubmit": ["prompt": "fix the build"]])
+        XCTAssertEqual(prompt?["prompt"] as? String, "fix the build")
+        let error = AgentHooks.normalize(.cline, ["hookName": "agent_error", "error": ["name": "E", "message": "quota"]])
+        XCTAssertEqual(error?["error"] as? String, "quota")
     }
 
     func testGeminiRunningMigratedClaudeHooksIsGemini() {
@@ -174,6 +182,126 @@ final class AgentHooksTests: XCTestCase {
                       "~/proj (main*)", "no sandbox", "gemini-2.5-pro (99% context left)"]
         XCTAssertEqual(detect(.gemini, screen)?.state, .working)
         XCTAssertFalse(detect(.gemini, screen)?.idlePrompt ?? true)
+    }
+
+    // MARK: Droid, Auggie: the ends of a turn
+
+    func testDroidEscIsACancelledTurnOnlyWhileItRuns() {
+        XCTAssertEqual(name(.droid, ["hook_event_name": "Notification", "notification_type": "idle_prompt"]), "TurnCancelled")
+        XCTAssertEqual(state(.droid, ["hook_event_name": "Notification", "notification_type": "permission_prompt"]), .waiting)
+        XCTAssertTrue(AttentionState.cancelEnds(current: .running))
+        XCTAssertTrue(AttentionState.cancelEnds(current: .waiting))
+        // The same notice as an idle nudge after a finished turn keeps "done".
+        XCTAssertFalse(AttentionState.cancelEnds(current: .ready))
+        XCTAssertFalse(AttentionState.cancelEnds(current: .free))
+    }
+
+    func testAuggieStopCause() {
+        XCTAssertEqual(state(.auggie, ["hook_event_name": "Stop", "agent_stop_cause": "end_turn"]), .ready)
+        XCTAssertEqual(state(.auggie, ["hook_event_name": "Stop", "agent_stop_cause": "interrupted"]), .free)
+        XCTAssertEqual(state(.auggie, ["hook_event_name": "Stop", "agent_stop_cause": "error"]), .error)
+        XCTAssertEqual(AgentHooks.normalize(.auggie, ["hook_event_name": "Notification", "notification_message": "hi"])?["message"] as? String, "hi")
+    }
+
+    func testDroidAndAuggieResumeAndScreens() {
+        XCTAssertEqual(AgentKind.droid.resumeCommand(id: "a1b2"), "droid --resume a1b2")
+        XCTAssertEqual(AgentKind.auggie.resumeCommand(id: "c3d4"), "auggie --session c3d4")
+        XCTAssertNil(AgentKind.vibe.resumeCommand(id: "v"))
+        XCTAssertEqual(detect(.droid, ["⠋ Thinking... (Press ESC to stop)"])?.state, .working)
+        XCTAssertTrue(detect(.droid, ["Command to approve", "  git push", "> Yes, allow", "  No, cancel"])?.visibleBlocker ?? false)
+        // Its footer is there during a turn too: no idle rule; the Esc hook ends the turn.
+        XCTAssertNil(detect(.droid, ["> ", "? for help"]))
+        // A spec waiting for approval is a question, though its status row says ESC to stop.
+        let spec = detect(.droid, ["⠋ Pending confirmation... (Press ESC to stop)", "> Proceed, and allow edits",
+                                   "  No, keep iterating on spec"])
+        XCTAssertEqual(spec?.state, .blocked)
+        XCTAssertEqual(detect(.auggie, ["Working... (escape to interrupt)"])?.state, .working)
+        XCTAssertTrue(detect(.auggie, ["⚠️ Tool \"shell\" requires approval:", "rm -rf build", "", "Allow?", "> Yes", "  No"])?.visibleBlocker ?? false)
+    }
+
+    // MARK: Tool names
+
+    func testAgentToolsGetClaudesNames() {
+        XCTAssertEqual(AgentHooks.canonicalTool("run_shell_command"), "Bash")
+        XCTAssertEqual(AgentHooks.canonicalTool("Shell"), "Bash")
+        XCTAssertEqual(AgentHooks.canonicalTool("read_file"), "Read")
+        XCTAssertEqual(AgentHooks.canonicalTool("replace"), "Edit")
+        for (name, canonical) in [("read", "Read"), ("write", "Write"), ("find", "Glob"), ("create", "Write"),
+                                  ("StrReplaceFile", "Edit"), ("SearchWeb", "WebSearch"), ("FetchURL", "WebFetch"),
+                                  ("ApplyPatch", "Edit"), ("Create", "Write")] {
+            XCTAssertEqual(AgentHooks.canonicalTool(name), canonical, name)
+        }
+        XCTAssertEqual(AgentHooks.canonicalTool("mcp__github__create_pr"), "mcp__github__create_pr")
+        // A read asks GitHub nothing; a shell is read by its command.
+        let read = AgentHooks.normalize(.gemini, ["hook_event_name": "AfterTool", "tool_name": "read_file"])
+        XCTAssertFalse(PullRequests.toolMayChangeGit(toolName: read?["tool_name"] as? String, command: nil))
+        let shell = AgentHooks.normalize(.qwen, ["hook_event_name": "PostToolUse", "tool_name": "run_shell_command",
+                                                 "tool_input": ["command": "ls -la"]])
+        XCTAssertFalse(PullRequests.toolMayChangeGit(
+            toolName: shell?["tool_name"] as? String,
+            command: (shell?["tool_input"] as? [String: Any])?["command"] as? String))
+        // Claude's own names stay as they are.
+        XCTAssertEqual(AgentHooks.normalize(.claude, ["hook_event_name": "PostToolUse", "tool_name": "Bash"])?["tool_name"] as? String, "Bash")
+    }
+
+    /// Qwen, as it ran live: the question names its tool in the event and in the text; the
+    /// answered tool's `PostToolUse` ends it — with the tool's canonical name everywhere.
+    func testAQuestionStillEndsWithItsToolUnderTheCanonicalName() {
+        let request = AgentHooks.normalize(.qwen, ["hook_event_name": "PermissionRequest", "tool_name": "run_shell_command"])
+        let notice = AgentHooks.normalize(.qwen, ["hook_event_name": "Notification", "notification_type": "permission_prompt",
+                                                  "message": "Qwen Code needs your permission to use run_shell_command"])
+        XCTAssertEqual(request?["tool_name"] as? String, "Bash")
+        // The text the user reads keeps the agent's own tool name; the name read from it is
+        // mapped where the question is recorded (`AppState.applyHookEvent`).
+        XCTAssertEqual(notice?["message"] as? String, "Qwen Code needs your permission to use run_shell_command")
+        let fromText = AttentionState.Question.tool(inMessage: notice?["message"] as? String).map(AgentHooks.canonicalTool)
+        XCTAssertEqual(fromText, "Bash")
+        let question = AttentionState.Question(tool: fromText, toolUseID: nil)
+        let done = AgentHooks.normalize(.qwen, ["hook_event_name": "PostToolUse", "tool_name": "run_shell_command"])
+        XCTAssertFalse(AttentionState.questionStands(
+            question, after: "PostToolUse", isSubagent: false,
+            toolName: done?["tool_name"] as? String, toolUseID: nil))
+    }
+
+    // MARK: A home folder with a space
+
+    func testAHookPathWithASpaceIsQuotedAndRecognized() {
+        XCTAssertEqual(HookInstaller.hookCommand(path: "/Users/ann/.planchette/planchette-hook", label: "claude"),
+                       "/Users/ann/.planchette/planchette-hook claude", "a plain path stays as it was")
+        let spaced = HookInstaller.hookCommand(path: "/Users/Ann Lee/.planchette/planchette-hook", label: "gemini")
+        XCTAssertEqual(spaced, "'/Users/Ann Lee/.planchette/planchette-hook' gemini")
+        XCTAssertEqual(HookInstaller.scriptPath(ofCommand: spaced), "/Users/Ann Lee/.planchette/planchette-hook")
+        XCTAssertTrue(HookInstaller.isPlanchetteCommand(spaced))
+        let quote = HookInstaller.hookCommand(path: "/Users/o'neil/.planchette/planchette-hook", label: "qwen")
+        XCTAssertEqual(HookInstaller.scriptPath(ofCommand: quote), "/Users/o'neil/.planchette/planchette-hook")
+        XCTAssertEqual(HookInstaller.scriptPath(ofCommand: #""/a b/planchette-hook" claude"#), "/a b/planchette-hook")
+        XCTAssertEqual(HookInstaller.scriptPath(ofCommand: "\t/a/planchette-hook claude"), "/a/planchette-hook")
+        // In double quotes a backslash stays unless it escapes `$`, `` ` ``, `"` or `\`.
+        XCTAssertEqual(HookInstaller.scriptPath(ofCommand: #""/a\b/\"x\"" y"#), #"/a\b/"x""#)
+        // What an older Planchette wrote, broken in the shell: recognized in that exact shape
+        // (with or without its label), so it is replaced.
+        let path = "/Users/Ann Lee/.planchette/planchette-hook"
+        XCTAssertTrue(HookInstaller.isUnquotedLegacy("\(path) claude", scriptPath: path))
+        XCTAssertTrue(HookInstaller.isUnquotedLegacy(path, scriptPath: path))
+        // A command of the user's own that calls the forwarder is theirs.
+        XCTAssertFalse(HookInstaller.isUnquotedLegacy("\(path) claude; notify-send hi", scriptPath: path))
+        XCTAssertFalse(HookInstaller.isPlanchetteCommand(#"bash -c "/Users/a/.planchette/planchette-hook claude; notify-send hi""#))
+        XCTAssertFalse(HookInstaller.isPlanchetteCommand("/Users/a/bin/wrap.sh /Users/a/.planchette/planchette-hook claude"))
+        XCTAssertFalse(HookInstaller.isPlanchetteCommand("/opt/other/peon.sh claude"))
+    }
+
+    func testAQuotedCommandRunsInTheShell() throws {
+        let dir = try tempHome().appendingPathComponent("with space")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let script = dir.appendingPathComponent("planchette-hook")
+        try "#!/bin/sh\necho \"ran $1\"\n".write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        let p = Process(), out = Pipe()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", HookInstaller.hookCommand(path: script.path, label: "kimi")]
+        p.standardOutput = out
+        try p.run(); p.waitUntilExit()
+        XCTAssertEqual(String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self), "ran kimi\n")
     }
 
     func testEveryHookedAgentButCodexHasTheAuthority() {

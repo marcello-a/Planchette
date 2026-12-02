@@ -1,5 +1,57 @@
 {
   "agents" : {
+    "auggie" : [
+      {
+        "any" : [
+          [
+            "requires approval:",
+            "allow?"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "auggie_permission_prompt",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+
+        ],
+        "priority" : 900,
+        "skipStateUpdate" : false,
+        "state" : "blocked",
+        "tailLines" : 12,
+        "visibleBlocker" : true
+      },
+      {
+        "any" : [
+          [
+            "to interrupt)"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "auggie_working",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+          "requires approval:",
+          "allow?"
+        ],
+        "priority" : 600,
+        "skipStateUpdate" : false,
+        "state" : "working",
+        "tailLines" : 10,
+        "visibleBlocker" : false
+      }
+    ],
     "claude" : [
       {
         "any" : [
@@ -420,6 +472,73 @@
         "visibleBlocker" : false
       }
     ],
+    "droid" : [
+      {
+        "any" : [
+          [
+            "waiting for tool confirmation..."
+          ],
+          [
+            "yes, allow",
+            "no, cancel"
+          ],
+          [
+            "pending confirmation..."
+          ],
+          [
+            "no, keep iterating on spec"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "droid_permission_prompt",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+
+        ],
+        "priority" : 900,
+        "skipStateUpdate" : false,
+        "state" : "blocked",
+        "tailLines" : 12,
+        "visibleBlocker" : true
+      },
+      {
+        "any" : [
+          [
+            "(press esc to stop)"
+          ],
+          [
+            "(please wait)"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "droid_working",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+          "waiting for tool confirmation...",
+          "yes, allow",
+          "no, cancel",
+          "pending confirmation...",
+          "no, keep iterating on spec"
+        ],
+        "priority" : 600,
+        "skipStateUpdate" : false,
+        "state" : "working",
+        "tailLines" : 10,
+        "visibleBlocker" : false
+      }
+    ],
     "gemini" : [
       {
         "any" : [
@@ -644,5 +763,5 @@
     ]
   },
   "engine" : 1,
-  "version" : 6
+  "version" : 7
 }

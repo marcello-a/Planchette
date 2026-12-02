@@ -21,7 +21,12 @@ import json, os, shutil, stat, sys, time
 from pathlib import Path
 
 settings_path = Path(sys.argv[1])
-hook_bin = sys.argv[2] + " claude"   # agent label, see planchette-hook
+# agent label, see planchette-hook; a path the shell would split is single-quoted,
+# exactly as HookInstaller.hookCommand(path:label:) does it.
+_plain = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-+@%:,~")
+_path = sys.argv[2]
+hook_bin = (_path if all(c in _plain or (c.isalnum() and ord(c) > 127) for c in _path)
+            else "'" + _path.replace("'", "'\\''") + "'") + " claude"
 # Keep in step with HookInstaller.events (Swift). PreToolUse/PostToolUse are the
 # only proof that a granted permission moved the turn on, and SubagentStop is
 # deliberately mapped to "no state change" — without them a dev run behaves

@@ -3550,7 +3550,9 @@ final class AppState: ObservableObject {
                     $0, after: hookEvent, isSubagent: isSubagent,
                     toolName: toolName, toolUseID: toolUseID)
             } == true
-        if let newState, !questionStands {
+        let cancelIgnored = hookEvent == "TurnCancelled"
+            && !AttentionState.cancelEnds(current: sessions[sessionID]?.state ?? .free)
+        if let newState, !questionStands, !cancelIgnored {
             setState(sessionID, newState,
                      message: newState == .waiting || newState == .error ? message : nil)
             if newState == .waiting {
@@ -3562,7 +3564,9 @@ final class AppState: ObservableObject {
                 // an earlier one of the same question, always wins over a parsed one.
                 let known = openQuestions[sessionID]
                 openQuestions[sessionID] = AttentionState.Question(
-                    tool: toolName ?? known?.tool ?? AttentionState.Question.tool(inMessage: message),
+                    tool: toolName ?? known?.tool ?? AttentionState.Question.tool(inMessage: message).map {
+                        agent == .claude ? $0 : AgentHooks.canonicalTool($0)
+                    },
                     toolUseID: toolUseID ?? known?.toolUseID)
             }
         }
@@ -3587,8 +3591,9 @@ final class AppState: ObservableObject {
             // A subagent's `Stop` is not the end of the main agent's turn.
             turnEnded(sessionID, endsTurn: !isSubagent)
         case "TurnCancelled":
-            // Another agent's turn, stopped by the user: it may have pushed before.
-            turnEnded(sessionID, endsTurn: !isSubagent)
+            // Another agent's turn, stopped by the user: it may have pushed before. A
+            // cancel that came after the turn ended (`cancelIgnored`) ends nothing.
+            if !cancelIgnored { turnEnded(sessionID, endsTurn: !isSubagent) }
         case "SubagentStop":
             // Not the end of the turn (the main agent keeps working): no summary, which
             // would be stale at once and costs a whole `claude` run.
