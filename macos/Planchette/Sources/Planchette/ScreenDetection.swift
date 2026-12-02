@@ -291,10 +291,11 @@ enum ScreenDetector {
         // 5: claude_spinner reads the live status line. Claude Code 2.1.301 prints
         // no "esc to interrupt" in the footer of a turn in auto mode, so the footer
         // alone read a working turn as an idle prompt and freed it.
+        // 7: Droid and Auggie (strings read off their shipped bundles, 2026-12).
         // 6: rules for the agents beyond Claude Code — the question each one shows, the
         // footer of a turn in flight, the idle prompt — read off their source (2026-12).
         // English only: Qwen Code translates its UI, and the rules then never match.
-        version: 6,
+        version: 7,
         engine: ScreenRuleSet.engineVersion,
         agents: [
             AgentKind.claude.rawValue: [
@@ -411,6 +412,18 @@ enum ScreenDetector {
                 blocked: [["approve tool call?"], ["cline needs permission"], ["cline is asking a question"]],
                 working: ["(esc to cancel)"],
                 idle: [["ask anything..."], ["plan something..."]]),
+            // Droid: its hook reports an Esc (`AgentHooks`), and its "? for help" footer is
+            // there during a turn too — no idle rule. A spec waiting for approval shows
+            // "Pending confirmation... (Press ESC to stop)": a question, not a turn at work.
+            AgentKind.droid.rawValue: agentRules(
+                "droid",
+                blocked: [["waiting for tool confirmation..."], ["yes, allow", "no, cancel"],
+                          ["pending confirmation..."], ["no, keep iterating on spec"]],
+                working: ["(press esc to stop)", "(please wait)"]),
+            AgentKind.auggie.rawValue: agentRules(
+                "auggie",
+                blocked: [["requires approval:", "allow?"]],
+                working: ["to interrupt)"]),
             AgentKind.copilot.rawValue: agentRules(
                 "copilot",
                 blocked: [["no, and tell copilot what to do differently"]]),

@@ -170,7 +170,8 @@ enum AttentionState: String, Codable {
         case "PermissionRequest": .waiting
         case "Stop": isSubagent ? nil : .ready
         // Not Claude Code's: another agent's "the user stopped the turn" (`AgentHooks`).
-        // Nothing was produced to review, so free, not ready.
+        // Nothing was produced to review, so free, not ready — and only for a turn in
+        // flight (`cancelEnds`): Droid's notice for it is also its idle nudge.
         case "TurnCancelled": isSubagent ? nil : .free
         case "StopFailure": isSubagent ? nil : .error
         case "SubagentStop": nil
@@ -178,6 +179,12 @@ enum AttentionState: String, Codable {
         case "SessionStart": (source == "compact" || source == "fork") ? nil : .free
         default: nil
         }
+    }
+
+    /// Pure: whether a cancelled turn (`TurnCancelled`) frees a terminal in `current`. Only a
+    /// turn in flight or its question: a terminal that is done or free already stays as it is.
+    static func cancelEnds(current: AttentionState) -> Bool {
+        current == .running || current == .waiting
     }
 
     /// Pure: whether a terminal's tab shows `>_` instead of the free dot. A free terminal with no
@@ -506,7 +513,10 @@ enum AgentKind: String, Codable, CaseIterable {
         case .grok: return "grok --resume \(id)"
         case .kimi: return "kimi --session \(id)"
         case .cline: return "cline --id \(id)"
-        case .claude, .vibe, .droid, .auggie, .none: return nil
+        case .droid: return "droid --resume \(id)"
+        // `--session` takes a session file, or an id (or its prefix).
+        case .auggie: return "auggie --session \(id)"
+        case .claude, .vibe, .none: return nil
         }
     }
 

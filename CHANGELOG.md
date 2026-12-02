@@ -14,12 +14,19 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
   each agent's own config when the agent is installed, so a terminal shows running, waiting, done
   and error as it does for Claude Code. A question that an agent's hooks do not report (Cursor CLI,
   Cline) is read off its screen. After a restart, each agent's conversation comes back with its
-  own resume command (`gemini --resume <id>`, `codex resume <id>`, …); Mistral Vibe, Droid and
-  Auggie get their scrollback back, as a plain shell does.
+  own resume command (`gemini --resume <id>`, `codex resume <id>`, …); Mistral Vibe gets its
+  scrollback back, as a plain shell does.
 
 ### Fixed
 - **A Cursor CLI or Grok terminal is no longer taken for Claude Code.** Both run Planchette's
   Claude hooks; Planchette now tells them apart by what the hooks send.
+- **A turn stopped with Esc in Droid or Auggie ends,** instead of showing running until the next
+  prompt, and a failed Auggie turn shows as an error.
+- **The hooks work in a home folder with a space in its name.** The hook command was split at the
+  space, so no hook ran, and every launch added one more entry to the JSON configs (Claude Code,
+  Codex, Gemini, Qwen, Droid, Auggie, Grok).
+- **Pull request pills ask GitHub less for the other agents:** their reads, edits and searches no
+  longer count as possible git changes.
 - **A Codex terminal resumes its own conversation after a restart.** It ran `claude --resume`
   with the Codex id, which ended in Claude's picker or a new Claude session.
 
