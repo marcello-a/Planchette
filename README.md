@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  A native macOS terminal built on <a href="https://ghostty.org">Ghostty</a> (libghostty).<br>
+  A native macOS terminal built on <a href="https://ghostty.org">Ghostty</a> (libghostty), with a <a href="linux/README.md">Linux preview</a>.<br>
   Terminals are grouped into projects, projects into folders, and every terminal carries a state:
   <b>running · waiting · error · done · free</b>.
 </p>
@@ -23,13 +23,67 @@
 > written ahead, sent with one click — and [reviews](#reviews) — the pull requests that wait for
 > you, reviewed by Claude where nobody works, sent only after you decided.
 
+## Install
+
+### macOS
+
+macOS 14+ on Apple Silicon.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/marcello-a/Planchette/main/scripts/install.sh | sh
+```
+
+Verifies the download against the release's `SHA256SUMS`, installs to
+`/Applications`, clears the quarantine flag. ~120 lines, read it first if you like:
+[`scripts/install.sh`](scripts/install.sh).
+
+```sh
+sh install.sh 0.2.58                          # pin a version
+PLANCHETTE_DEST=~/Applications sh install.sh  # install elsewhere
+```
+
+Or grab `Planchette.dmg` from the [latest release](https://github.com/marcello-a/Planchette/releases/latest).
+Updates come in-app afterwards (**Install & Relaunch**, or staged until you quit).
+
+<details>
+<summary><b>"Apple could not verify Planchette is free of malware"</b></summary>
+
+Expected — the app is ad-hoc signed, not notarized (that needs a paid Developer
+ID). The install script above clears the flag for you. By hand:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Planchette.app
+```
+
+Or *System Settings → Privacy & Security → Open Anyway* after the first blocked
+launch. On macOS 14, right-click the app → *Open*.
+</details>
+
+### Linux (preview)
+
+x86_64 or aarch64, with GTK 4, VTE for GTK 4 and libcurl (Ubuntu 24.04+:
+`libgtk-4-1 libvte-2.91-gtk4-0 libcurl4`). Each release carries a tarball per
+architecture with its `.sha256`:
+
+```sh
+v=0.2.58 a=$(uname -m)
+u=https://github.com/marcello-a/Planchette/releases/download/v$v/planchette-$v-linux-$a.tar.gz
+curl -fsSLO $u -O $u.sha256 && sha256sum -c planchette-$v-linux-$a.tar.gz.sha256
+tar -xzf planchette-$v-linux-$a.tar.gz && planchette-$v-linux-$a/install.sh
+```
+
+`install.sh` installs to `~/.local` (`sudo` installs to `/usr/local`). Start **Planchette**
+from the app menu, or `planchette-app [folder…]`. A GTK window with VTE terminals around the
+same logic as the Mac app; no notepad, Jira, to-do or Reviews panels and no auto-update yet.
+Packages for other distributions, the keys and what is missing: [`linux/README.md`](linux/README.md).
+
 ## Everything stays
 
 **This is the feature the rest is built around: whatever happens to the app or the Mac, the next
 launch puts your work back.** Every project and folder; every terminal in its working directory,
 with what it had printed and the line you were halfway through typing; every Claude conversation,
 resumed where it stopped; your tags, colors, notes, window layout and settings. It comes back by itself, with no question
-(Settings → General can bring back the *Restore* or *Start fresh* dialog), and a fresh start archives
+(Settings → Terminals can bring back the *Restore* or *Start fresh* dialog), and a fresh start archives
 the old workspace (`state-previous.json`) instead of deleting it. Saved arrangements are never touched.
 
 | | Quit, update (*Install & Relaunch*), crash | Reboot or logout |
@@ -59,7 +113,7 @@ workspace. Write the next prompts while the agent works; send each one with a cl
 - **Markdown as you type** — headlines, lists, quotes, code, bold, italic — sized to the width of the
   pad. The text stays as typed, so what reaches the terminal is what you wrote.
 - **A prompt is a block** that ends at a blank line (one to three Returns, a setting), and a code
-  fence is one prompt. A prompt that was sent leaves the pad, or is struck through (Settings → Tabs).
+  fence is one prompt. A prompt that was sent leaves the pad, or is struck through (Settings → Terminals).
 - **Lists go on by themselves.** Return after `1. step` writes `2. `, and the items below count on;
   Return on an empty item ends the list. Bullets, `- [ ]` tasks (a click on the box ticks it) and
   `> ` quotes work the same; Tab and ⇧Tab move an item in and out.
@@ -115,40 +169,6 @@ checkout nobody works in; you decide per finding; nothing reaches GitHub before 
 <p align="center"><sub>Recorded from the app itself. A question arrives in another project; search
 (⇧⇧) finds it and Enter jumps there; ⌘F finds text in the terminal, every match highlighted.</sub></p>
 
-## Install
-
-macOS 14+, Apple Silicon or Intel. A Linux preview (GTK 4) is in [`linux/`](linux/README.md).
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/marcello-a/Planchette/main/scripts/install.sh | sh
-```
-
-Verifies the download against the release's `SHA256SUMS`, installs to
-`/Applications`, clears the quarantine flag. ~70 lines, read it first if you like:
-[`scripts/install.sh`](scripts/install.sh).
-
-```sh
-sh install.sh 0.2.18                          # pin a version
-PLANCHETTE_DEST=~/Applications sh install.sh  # install elsewhere
-```
-
-Or grab `Planchette.dmg` from the [latest release](https://github.com/marcello-a/Planchette/releases/latest).
-Updates come in-app afterwards (**Install & Relaunch**, or staged until you quit).
-
-<details>
-<summary><b>"Apple could not verify Planchette is free of malware"</b></summary>
-
-Expected — the app is ad-hoc signed, not notarized (that needs a paid Developer
-ID). The install script above clears the flag for you. By hand:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/Planchette.app
-```
-
-Or *System Settings → Privacy & Security → Open Anyway* after the first blocked
-launch. On macOS 14, right-click the app → *Open*.
-</details>
-
 ## Setup — what unlocks what
 
 Planchette works out of the box. Its best features switch on the moment their
@@ -159,17 +179,18 @@ one prerequisite exists — nothing to configure:
 | **tmux** — `brew install tmux` | **Durable terminals.** Agents survive quit, crash and *Install & Relaunch*: the shell runs in a private tmux server that outlives the app, and reopening re-attaches to the **live** session — the turn keeps running — instead of merely resuming a conversation. On by default as soon as tmux is found. ⌘F searches tmux's history for them. |
 | **Claude Code** | **Live states with zero setup.** Planchette installs its hooks into `~/.claude/settings.json` on first launch. Every color in the sidebar — running, waiting, error, done — comes straight from the agent. Tabs take their names from Claude's own name for the conversation. |
 | **Codex** | Recognized too: a hook claims the terminal (auto-installed into `~/.codex/hooks.json` when `~/.codex` exists), and screen detection reads the states off its TUI. |
-| **`claude` on your PATH** | **AI summaries** — one line per terminal saying what it is actually doing, via headless `claude -p` on your existing login. On by default; toggle in Settings → AI. |
+| **`claude` on your PATH** | **AI summaries** — one line per terminal saying what it is actually doing, via headless `claude -p` on your existing login. On by default; toggle in Settings → General. |
 | **`gh`** (GitHub CLI) | **Pull request pills.** The PR of each terminal's branch and its review state, on its row; click it to open the PR. It follows a `git checkout`, a `gh pr create` or a `cd` at once. **[Reviews](#reviews):** the PRs that ask for your review, in the right panel (icon left of the bell). |
 
 Also worth a second:
 
 - **Allow notifications** when macOS asks — clicking a banner jumps straight to
   the terminal that needs you, even relaunching the app if it has to.
-- Durable terminals have exactly one trade-off: tmux cannot pass the terminal's
-  keyboard protocol through, so **Shift+Enter reaches an agent as a plain
-  Enter**. If multi-line prompts matter more to you than agents that outlive the
-  app, turn it off in *Settings → Durable terminals*. It applies to terminals
+- Durable terminals have one trade-off: tmux cannot pass the terminal's keyboard
+  protocol through, so a modified Return reaches a program as a plain Return. For
+  Claude Code Planchette sends the keys it has instead — ⇧↩ adds a line (⌃J), ⌃↩
+  sends now (⌃X ⌃S) — so only other programs lose ⇧↩. To do without durable
+  terminals, turn them off in *Settings → Terminals*. It applies to terminals
   created from then on; existing ones keep what they were created as. A reboot
   still ends everything — tmux's server dies with the machine.
 
@@ -199,9 +220,13 @@ Also worth a second:
   <img src="docs/images/search.png" width="900" alt="The search over the whole workspace: words in any order, the matched letters in bold, and the line where each hit was found">
 </p>
 
-- **Search from anywhere with ⇧⇧** (or ⌘K; change the keys in Settings). Words in any order across
+- **Search from anywhere with ⇧⇧** (or ⌘K; change the keys in Settings → Shortcuts). Words in any order across
   title, path, project, branch, tags, notes, summary, last message and pull request; `#2093`
   jumps to a ticket or PR number; matched letters are bold and a line says where each hit was found.
+- **Move by keyboard.** ⌘1–⌘8 open a tab of the project in front (⌘9 the last), ⌥⌘1–⌥⌘9 a
+  project; ⌥⌘← / ⌥⌘→ step through tabs, ⌥⌘↑ / ⌥⌘↓ through projects, ⌃Tab and ⌃⇧Tab cycle them.
+  ⌃⌘T reopens the tab you closed last, with its Claude conversation. *Settings → Shortcuts* lists
+  every key and changes the menu keys.
 - **Find in a terminal with ⌘F.** Every match is highlighted and counted, Enter steps through them.
   For a durable terminal the search runs in tmux, which keeps its history.
 - **Tabs are named after what the session is about** — Claude's own name for the conversation,
@@ -242,6 +267,12 @@ Also worth a second:
   <img src="docs/images/detail-levels.png" width="900" alt="The project panel at the three detail levels side by side: Minimal, one line per project; Standard, the work branch after the name and the prompt under it; Everything, main and master too">
 </p>
 
+- **A to-do board** (Settings → General → Panels): a queue, then running, waiting and done, in the
+  terminal states' colours. Point a card at a project or a terminal and it shows that terminal's
+  live state; a card can move to Done by itself when its PR is merged.
+- **Your Jira tickets beside the terminal** (Settings → General → Panels): your own JQL queries as
+  sections of cards, a terminal for a ticket from its menu, the last tickets kept when offline.
+  The API token stays in the Keychain.
 - Multiple windows, and merging them back. Saved arrangements rebuild a whole workspace in one click.
 
 <p align="center">
@@ -252,13 +283,16 @@ Also worth a second:
 
 - Durable terminals (needs tmux, then on by default): agents survive quit, crash and update.
 - Git worktrees as projects (⌘⇧T), with cleanup on close.
+- **Idle Claude can sleep** (Settings → Terminals, off by default): after 2, 8 or 24 hours with
+  nothing for you, Claude in that terminal ends to free its memory (150–500 MB with its MCP
+  servers); opening the terminal resumes the conversation.
 - Dev servers show as clickable port chips on their project, opening the address the server
   announced (`https://vite.myposter.de:8082`, network URL first) — found by process, so a server
   started in an IDE terminal counts too. Settings → General → Panels switches them off.
 - *Look at code* (right-click a tab): jumps to the window an IDE already has the project open in — otherwise opens it
   in the IDE the checkout belongs to (`.idea` → JetBrains, `.vscode` → VS Code), else the one you
   last worked in; *Open in* picks another and *Default IDE* sets one.
-- A notepad at the right of every terminal (⌘J), saved with the workspace: a prompt runs to the blank line that ends it, Markdown is shown as you type (lists go on with Return, code blocks fold after two lines and have colours), and two buttons load a prompt into the terminal — as a draft, or with Return pressed. A loaded prompt leaves the pad (or is struck through; Settings → Tabs). Its ⋯ menu formats the pad with AI and keeps a history of the last 100 prompts sent and lines deleted.
+- A notepad at the right of every terminal (⌘J), saved with the workspace: a prompt runs to the blank line that ends it, Markdown is shown as you type (lists go on with Return, code blocks fold after two lines and have colours), and two buttons load a prompt into the terminal — as a draft, or with Return pressed. A loaded prompt leaves the pad (or is struck through; Settings → Terminals). Its ⋯ menu formats the pad with AI and keeps a history of the last 100 prompts sent and lines deleted.
 - Drop a screenshot onto a Claude terminal → pasted as an image, not a path.
 - Import open cwds from iTerm2 / Terminal.app, or drop a folder from Finder.
 - Links open with ⌘-click; a link that would run something is shown, not run. A printed path
@@ -322,7 +356,17 @@ swift build && GHOSTTY_RESOURCES_DIR=$PWD/../../vendor/ghostty/zig-out/share/gho
 
 ```sh
 sh scripts/package.sh          # → dist/Planchette.{app,dmg,zip}
-sh scripts/release.sh 0.2.19   # tag, build, publish a GitHub release
+sh scripts/release.sh 0.2.59   # tag, build, publish a GitHub release
+```
+
+A merge to `main` releases by itself when its pull request ticks "Trigger new release"
+([CONTRIBUTING](CONTRIBUTING.md), "Releasing"); the Linux tarballs follow from CI.
+
+Linux, on Linux or in Docker / OrbStack on a Mac ([linux/README.md](linux/README.md), "Develop"):
+
+```sh
+linux/scripts/build.sh swift build   # the GTK app, from the same logic files
+linux/scripts/build.sh swift test    # the shared tests on Linux
 ```
 
 Run a second instance without touching your workspace — `$HOME` does **not**
@@ -350,6 +394,7 @@ scripts/perf/with_displays.sh 900 python3 scripts/perf/screenshots.py \
 | Where | What |
 |---|---|
 | `macos/Planchette` | the app (Swift/SwiftUI) |
+| `linux/` | the Linux preview (GTK 4 + VTE), built from the macOS logic files listed in `linux/shared-sources.txt` |
 | `hook/` | the hook forwarder (`planchette-hook.c`, and the `planchette-hook` script it falls back to), which sends Claude Code hook events to the socket, and the `planchette` CLI |
 | `scripts/` | install, package, release; `perf/` measures and photographs the running app |
 | `skills/` | the planchette skill for agents, and the default `review-pr` skill the Reviews panel installs |
@@ -359,11 +404,12 @@ scripts/perf/with_displays.sh 900 python3 scripts/perf/screenshots.py \
 
 [CONCEPT](docs/CONCEPT.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) ·
 [API](docs/API.md) · [TELEMETRY](docs/TELEMETRY.md) · [CONTRIBUTING](CONTRIBUTING.md) · [AGENTS](AGENTS.md) ·
-[CHANGELOG](CHANGELOG.md)
+[CHANGELOG](CHANGELOG.md) · [LINUX](linux/README.md)
 
 ## Status
 
-macOS ships and updates itself.
+macOS ships and updates itself. Linux is a preview: x86_64 and aarch64 tarballs come with
+every release, without the notepad, the Jira, to-do and Reviews panels or auto-update yet.
 
 ---
 
