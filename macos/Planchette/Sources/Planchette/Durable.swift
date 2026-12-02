@@ -579,7 +579,7 @@ enum Durable {
         guard !agentLive, let command = paneCommand?.trimmingCharacters(in: .whitespaces),
               !command.isEmpty, !isShell(command)
         else { return nil }
-        if ["claude", "codex"].contains(command) { return nil }
+        if AgentKind.allCases.contains(where: { $0.processNames.contains(command) }) { return nil }
         if command.range(of: #"^\d+(\.\d+)+$"#, options: .regularExpression) != nil { return nil }
         return command
     }

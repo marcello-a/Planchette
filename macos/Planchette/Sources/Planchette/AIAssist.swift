@@ -96,7 +96,9 @@ final class AIAssist {
     /// Called after Stop/Notification hook events.
     func sessionUpdated(_ id: UUID, force: Bool = false) {
         guard let appState, appState.aiEnabled else { return }
-        guard let session = appState.sessions[id], let transcriptPath = session.transcriptPath else { return }
+        // The transcript is Claude Code's: another agent's terminal has none to summarize.
+        guard let session = appState.sessions[id], session.agentKind == .claude || session.agentKind == .none,
+              let transcriptPath = session.transcriptPath else { return }
         if !force, let last = lastRun[id], Date().timeIntervalSince(last) < minInterval { return }
         // One waiting run per terminal (`SummaryWaitlist`).
         let job = SummaryJob(transcriptPath: transcriptPath, cwd: session.currentDirectory, force: force)

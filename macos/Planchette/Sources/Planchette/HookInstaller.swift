@@ -112,6 +112,7 @@ enum HookInstaller {
                 error, path: FileManager.default.homeDirectoryForCurrentUser
                     .appendingPathComponent(".codex").path))
         }
+        installOtherAgents()
     }
 
     /// The copy of `name` (`planchette-hook`, `planchette`) that ships inside the
@@ -371,7 +372,14 @@ enum HookInstaller {
     /// Copy the file once, before the first change, next to where the user sees it.
     /// The source is the *resolved* file: copying a symlink copies the link, which
     /// would make the "backup" point at the very file about to be rewritten.
-    private static func backUpOnce(_ url: URL, as backup: URL) {
+    /// The text of a config file: "" when there is none, nil when there is one that
+    /// cannot be read as UTF-8 text (or not at all) — then nothing may be written over it.
+    static func readTextIfPresent(_ url: URL) -> String? {
+        guard (try? FileManager.default.attributesOfItem(atPath: url.path)) != nil else { return "" }
+        return try? String(contentsOf: url, encoding: .utf8)
+    }
+
+    static func backUpOnce(_ url: URL, as backup: URL) {
         let fm = FileManager.default
         guard fm.fileExists(atPath: url.path), !fm.fileExists(atPath: backup.path) else { return }
         try? fm.copyItem(at: realLocation(of: url), to: backup)
@@ -380,30 +388,53 @@ enum HookInstaller {
     /// Merge the Planchette hook into a Claude Code `settings.json`, keeping
     /// every other setting and every foreign hook.
     static func mergeSettings(at settingsURL: URL, hookCmd: String) throws {
+        try mergeNestedHooks(
+            at: settingsURL, events: events, hookCmd: hookCmd,
+            matcher: { toolEvents.contains($0) ? "*" : nil },
+            unparseable: "hook-install.claude_settings_unparseable")
+    }
+
+    /// Merge the Planchette hook into a config whose `hooks` hold Claude Code's shape —
+    /// `{"hooks": {"<Event>": [{"matcher"?, "hooks": [{"type": "command", "command"}]}]}}` —
+    /// keeping every other setting and every foreign hook. Claude Code's settings, Codex's
+    /// hooks.json, and the agents that copied the shape (`otherAgentTargets`). `hookFields`
+    /// go into Planchette's entry beside `type` and `command` (Gemini wants a `name`).
+    static func mergeNestedHooks(
+        at url: URL, events: [String], hookCmd: String,
+        matcher: (String) -> String? = { _ in nil },
+        hookFields: [String: Any] = [:],
+        unparseable: StaticString = "hook-install.config_unparseable"
+    ) throws {
         let fm = FileManager.default
 
         var settings: [String: Any] = [:]
-        let exists = fm.fileExists(atPath: settingsURL.path)
+        let exists = fm.fileExists(atPath: url.path)
         if exists {
-            guard let data = try? Data(contentsOf: settingsURL),
+            guard let data = try? Data(contentsOf: url),
                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             else {
-                Log.error("hook-install.claude_settings_unparseable", "hook install: ~/.claude/settings.json unparseable — skipping")
+                Log.error(unparseable, "hook install: \(url.path) unparseable — skipping")
                 return
             }
             settings = obj
         }
 
+        // A `hooks` of another shape is the agent's own format, not Claude Code's: leave it.
+        if settings["hooks"] != nil, !(settings["hooks"] is [String: Any]) {
+            Log.error(unparseable, "hook install: \(url.path) has hooks of another shape — skipping")
+            return
+        }
         var hooks = settings["hooks"] as? [String: Any] ?? [:]
+        let hook = hookFields.merging(["type": "command", "command": hookCmd]) { _, ours in ours }
         var changed = false
         for event in events {
+            if hooks[event] != nil, !(hooks[event] is [[String: Any]]) { continue }
             var entries = hooks[event] as? [[String: Any]] ?? []
-            let planchetteCmds = entries
+            let planchetteHooks = entries
                 .flatMap { $0["hooks"] as? [[String: Any]] ?? [] }
-                .compactMap { $0["command"] as? String }
-                .filter(isPlanchetteCommand)
-            // Already exactly our hook → leave it untouched (idempotent).
-            if planchetteCmds == [hookCmd] { continue }
+                .filter { ($0["command"] as? String).map(isPlanchetteCommand) ?? false }
+            // Already exactly our hook, fields and all → leave it untouched (idempotent).
+            if planchetteHooks.count == 1, NSDictionary(dictionary: planchetteHooks[0]).isEqual(to: hook) { continue }
             // Otherwise strip any planchette-hook (stale path, missing agent
             // label, duplicate) and add ours, preserving every foreign hook.
             entries = entries.compactMap { entry -> [String: Any]? in
@@ -415,8 +446,8 @@ enum HookInstaller {
                 if kept.isEmpty { return nil }
                 var e = entry; e["hooks"] = kept; return e
             }
-            var entry: [String: Any] = ["hooks": [["type": "command", "command": hookCmd]]]
-            if toolEvents.contains(event) { entry["matcher"] = "*" }
+            var entry: [String: Any] = ["hooks": [hook]]
+            if let matcher = matcher(event) { entry["matcher"] = matcher }
             entries.append(entry)
             hooks[event] = entries
             changed = true
@@ -426,17 +457,16 @@ enum HookInstaller {
 
         // One-time backup before the first modification.
         if exists {
-            backUpOnce(
-                settingsURL,
-                as: settingsURL.deletingPathExtension().appendingPathExtension("json.planchette-bak"))
+            backUpOnce(url, as: url.deletingPathExtension().appendingPathExtension("json.planchette-bak"))
         }
-        try fm.createDirectory(at: settingsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let out = try JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .sortedKeys])
-        // Write atomically: this is an unlocked read-modify-write of a file Claude
-        // Code also owns, and a crash or power loss mid-write would truncate the
-        // user's whole settings.json.
-        try out.write(to: realLocation(of: settingsURL), options: .atomic)
-        Log.info("hook install: wired Planchette hooks into \(settingsURL.path)")
+        try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let out = try JSONSerialization.data(
+            withJSONObject: settings, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        // Write atomically: this is an unlocked read-modify-write of a file the agent
+        // also owns, and a crash or power loss mid-write would truncate the
+        // user's whole settings file.
+        try out.write(to: realLocation(of: url), options: .atomic)
+        Log.info("hook install: wired Planchette hooks into \(url.path)")
     }
 
     // MARK: Codex — ~/.codex/hooks.json + config.toml
@@ -455,55 +485,9 @@ enum HookInstaller {
     }
 
     static func mergeCodexHooks(dir: URL, hookCmd: String) throws {
-        let fm = FileManager.default
-        let hooksURL = dir.appendingPathComponent("hooks.json")
-
-        var root: [String: Any] = [:]
-        let exists = fm.fileExists(atPath: hooksURL.path)
-        if exists {
-            guard let data = try? Data(contentsOf: hooksURL),
-                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            else {
-                Log.error("hook-install.codex_hooks_unparseable", "hook install: ~/.codex/hooks.json unparseable — skipping")
-                return
-            }
-            root = obj
-        }
-        var hooks = root["hooks"] as? [String: Any] ?? [:]
-        var changed = false
-        for event in codexEvents {
-            var entries = hooks[event] as? [[String: Any]] ?? []
-            let ours = entries
-                .flatMap { $0["hooks"] as? [[String: Any]] ?? [] }
-                .compactMap { $0["command"] as? String }
-                .filter(isPlanchetteCommand)
-            if ours == [hookCmd] { continue }
-            entries = entries.compactMap { entry -> [String: Any]? in
-                guard let list = entry["hooks"] as? [[String: Any]] else { return entry }
-                let kept = list.filter {
-                    guard let cmd = $0["command"] as? String else { return true }
-                    return !isPlanchetteCommand(cmd)
-                }
-                if kept.isEmpty { return nil }
-                var e = entry; e["hooks"] = kept; return e
-            }
-            entries.append(["hooks": [["type": "command", "command": hookCmd]]])
-            hooks[event] = entries
-            changed = true
-        }
-        guard changed else { return }
-        root["hooks"] = hooks
-
-        if exists {
-            backUpOnce(
-                hooksURL,
-                as: hooksURL.deletingPathExtension().appendingPathExtension("json.planchette-bak"))
-        }
-        let out = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
-        // Atomic for the same reason as settings.json: never leave a half-written
-        // config behind if the write is interrupted.
-        try out.write(to: realLocation(of: hooksURL), options: .atomic)
-        Log.info("hook install: wired Planchette hooks into \(hooksURL.path)")
+        try mergeNestedHooks(
+            at: dir.appendingPathComponent("hooks.json"), events: codexEvents, hookCmd: hookCmd,
+            unparseable: "hook-install.codex_hooks_unparseable")
     }
 
     /// Codex only runs hooks when the feature is switched on in config.toml.
@@ -511,7 +495,12 @@ enum HookInstaller {
     /// TOML round-trip would drop their comments and ordering.
     static func enableCodexHooksFeature(dir: URL) throws {
         let url = dir.appendingPathComponent("config.toml")
-        let existing = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        // A file that exists but cannot be read (not UTF-8, no permission) is the user's
+        // whole config: writing "" plus one line over it would lose it all.
+        guard let existing = readTextIfPresent(url) else {
+            Log.error("hook-install.codex_config_unreadable", "hook install: \(url.path) unreadable — skipping")
+            return
+        }
         guard let updated = codexConfigEnablingHooks(existing) else { return }
         try updated.write(to: realLocation(of: url), atomically: true, encoding: .utf8)
         Log.info("hook install: enabled codex hooks in \(url.path)")

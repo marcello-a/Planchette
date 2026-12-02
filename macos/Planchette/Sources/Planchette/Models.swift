@@ -169,6 +169,9 @@ enum AttentionState: String, Codable {
         case "Notification": isQuestion(notificationType: notificationType, message: message) ? .waiting : nil
         case "PermissionRequest": .waiting
         case "Stop": isSubagent ? nil : .ready
+        // Not Claude Code's: another agent's "the user stopped the turn" (`AgentHooks`).
+        // Nothing was produced to review, so free, not ready.
+        case "TurnCancelled": isSubagent ? nil : .free
         case "StopFailure": isSubagent ? nil : .error
         case "SubagentStop": nil
         case "SessionEnd": .free
@@ -423,9 +426,23 @@ enum GroupViewMode: String, Codable {
 /// Which coding agent a terminal is running. Claude Code reports its whole
 /// lifecycle through hooks; other agents report less (or nothing) and lean on
 /// screen detection, so the kind decides how much a hook event is worth.
+///
+/// Every kind but `codex` and `none` is hooked for its whole turn — prompt, question
+/// (or a screen rule for one), end, failure — and `AgentHooks` turns its events into
+/// Claude Code's names. Which files carry the hooks: `HookInstaller`.
 enum AgentKind: String, Codable, CaseIterable {
     case claude
     case codex
+    case gemini
+    case qwen
+    case copilot
+    case cursor
+    case grok
+    case vibe
+    case kimi
+    case droid
+    case auggie
+    case cline
     /// A plain shell, or an agent we don't recognize.
     case none
 
@@ -434,18 +451,74 @@ enum AgentKind: String, Codable, CaseIterable {
         switch self {
         case .claude: "Claude Code"
         case .codex: "Codex"
+        case .gemini: "Gemini CLI"
+        case .qwen: "Qwen Code"
+        case .copilot: "Copilot CLI"
+        case .cursor: "Cursor CLI"
+        case .grok: "Grok"
+        case .vibe: "Mistral Vibe"
+        case .kimi: "Kimi Code"
+        case .droid: "Droid"
+        case .auggie: "Auggie"
+        case .cline: "Cline"
         case .none: "—"
         }
     }
 
     /// Whether this agent tells us about *every* state change (prompt
     /// submitted, question asked, turn finished, session ended). Only then are
-    /// hooks the sole authority; otherwise the screen fills the gaps.
-    var reportsFullLifecycle: Bool { self == .claude }
+    /// hooks the sole authority; otherwise the screen fills the gaps. Codex only
+    /// claims its terminal; an agent whose hooks name no question has a screen rule
+    /// for it, which may raise `waiting` under hook authority (`fromScreen`).
+    var reportsFullLifecycle: Bool { self != .codex && self != .none }
+
+    /// The names the agent's process has in `ps` / tmux's `pane_current_command`. A node
+    /// agent shows as `node` until its first hook claims the terminal.
+    var processNames: [String] {
+        switch self {
+        case .claude: ["claude"]
+        case .codex: ["codex"]
+        case .gemini: ["gemini"]
+        case .qwen: ["qwen"]
+        case .copilot: ["copilot"]
+        case .cursor: ["cursor-agent"]
+        case .grok: ["grok"]
+        case .vibe: ["vibe", "vibe-rs"]
+        case .kimi: ["kimi", "kimi-code"]
+        case .droid: ["droid"]
+        case .auggie: ["auggie"]
+        case .cline: ["cline"]
+        case .none: []
+        }
+    }
+
+    /// The shell line that resumes this agent's conversation `id` in its folder, or nil
+    /// when the agent has no such command (or we do not know it for sure). Claude Code has
+    /// its own chain with fallbacks (`RestoreCommand`). `id` must be safe to interpolate.
+    func resumeCommand(id: String) -> String? {
+        guard RestoreCommand.isSafeSessionID(id) else { return nil }
+        switch self {
+        case .codex: return "codex resume \(id)"
+        case .gemini: return "gemini --resume \(id)"
+        case .qwen: return "qwen --resume \(id)"
+        case .copilot: return "copilot --resume \(id)"
+        case .cursor: return "cursor-agent --resume=\(id)"
+        case .grok: return "grok --resume \(id)"
+        case .kimi: return "kimi --session \(id)"
+        case .cline: return "cline --id \(id)"
+        case .claude, .vibe, .droid, .auggie, .none: return nil
+        }
+    }
 
     /// Parse the label a hook script sends us.
     init(hookLabel: String?) {
         self = AgentKind(rawValue: (hookLabel ?? "").lowercased()) ?? .none
+    }
+
+    /// An agent this build does not know (a state file from a newer one) is no agent —
+    /// never a reason to drop the whole workspace.
+    init(from decoder: Decoder) throws {
+        self = AgentKind(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .none
     }
 }
 

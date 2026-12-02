@@ -628,9 +628,11 @@ final class AppState: ObservableObject {
             // is no longer on the screen, and a question that was answered (the
             // footer of a live turn where the dialog was).
             let bold: ScreenConfirmation.Reading?
-            if hookAuthority, session.state == .running, detection?.idlePrompt == true {
+            if hookAuthority, detection?.idlePrompt == true,
+               AttentionState.endsAtIdlePrompt(agent: session.agentKind, current: session.state) {
                 bold = .idlePrompt
-            } else if !hookAuthority, raised, session.state == .waiting, detection == nil {
+            } else if !hookAuthority || session.agentKind != .claude, raised, session.state == .waiting,
+                      detection == nil {
                 bold = .questionGone
             } else if hookAuthority, session.state == .waiting, detection?.state == .working {
                 bold = .answered
@@ -646,7 +648,9 @@ final class AppState: ObservableObject {
             guard let newState else { continue }
             // Without hooks the screen is the only one who can take its own
             // question back, so remember whose word the "waiting" is.
-            if newState == .waiting && !hookAuthority { screenRaisedIDs.insert(id) }
+            if newState == .waiting && (!hookAuthority || session.agentKind != .claude) {
+                screenRaisedIDs.insert(id)
+            }
             // No message: the screen knows a prompt is up, not what it asks.
             // Carrying the previous one over would show a stale question.
             setState(id, newState)
@@ -3479,8 +3483,16 @@ final class AppState: ObservableObject {
         }
         // The hook claims the terminal for its agent: from here on the app knows
         // what runs here, which decides how much a later screen reading may say.
+        // Another agent in this terminal: what the last one recorded is not its
+        // conversation, and a restore must not resume it with that id.
         if agent != .none, sessions[sessionID]?.agentKind != agent {
-            update(sessionID) { $0.agentKind = agent }
+            update(sessionID) {
+                if $0.agentKind != .none {
+                    $0.claudeSessionID = nil
+                    $0.transcriptPath = nil
+                }
+                $0.agentKind = agent
+            }
         }
         if claudeSessionID != nil || transcriptPath != nil {
             update(sessionID) {
@@ -3491,7 +3503,7 @@ final class AppState: ObservableObject {
         // The submitted prompt is the task this terminal works on from now on —
         // unless it is Claude Code's own "a background task ended" notice, which
         // reaches the hook as a prompt but says nothing about the work.
-        if hookEvent == "UserPromptSubmit",
+        if hookEvent == "UserPromptSubmit", !isSubagent,
            let task = prompt.flatMap({ BackgroundTasks.isNotification($0) ? nil : $0 })
                .flatMap(TerminalSession.taskLine(fromPrompt:)) {
             update(sessionID) {
@@ -3542,6 +3554,8 @@ final class AppState: ObservableObject {
             setState(sessionID, newState,
                      message: newState == .waiting || newState == .error ? message : nil)
             if newState == .waiting {
+                // The hooks' question now: the screen may not take it back.
+                screenRaisedIDs.remove(sessionID)
                 // What the hooks know about the question: `PermissionRequest` names its tool
                 // exactly (`tool_name`); a permission `Notification` names it only in its text,
                 // which for an MCP tool can be a display name. An exact name, from this event or
@@ -3571,6 +3585,9 @@ final class AppState: ObservableObject {
         case "Stop":
             aiAssist.sessionUpdated(sessionID)
             // A subagent's `Stop` is not the end of the main agent's turn.
+            turnEnded(sessionID, endsTurn: !isSubagent)
+        case "TurnCancelled":
+            // Another agent's turn, stopped by the user: it may have pushed before.
             turnEnded(sessionID, endsTurn: !isSubagent)
         case "SubagentStop":
             // Not the end of the turn (the main agent keeps working): no summary, which
@@ -4131,19 +4148,29 @@ final class AppState: ObservableObject {
         // over all terminals — so two tabs of the same project can never claim
         // the same conversation (per-terminal fallbacks used to converge them
         // all onto the project's newest transcript).
+        let resumable = groups.flatMap(\.sessionIDs)
+            .compactMap { sessions[$0] }
+            .filter(\.resumeClaudeOnRestore)
+            // A sleeping conversation wakes when you open its terminal, not with the app.
+            .filter { $0.sleepingClaudeID == nil }
+        // Only Claude's terminals look for Claude transcripts: another agent's id names
+        // its own conversation, which it resumes itself (`AgentKind.resumeCommand`), and
+        // the project's newest Claude transcript is not its conversation.
+        let claudeChain: (TerminalSession) -> Bool = { $0.agentKind == .claude || $0.agentKind == .none }
+        var otherAgents: [UUID: String] = [:]
+        for session in resumable where !claudeChain(session) {
+            if let id = session.claudeSessionID { otherAgents[session.id] = id }
+        }
         restoreResumeIDs = ClaudeResume.resolveAll(
-            groups.flatMap(\.sessionIDs)
-                .compactMap { sessions[$0] }
-                .filter(\.resumeClaudeOnRestore)
-                // A sleeping conversation wakes when you open its terminal, not with the app.
-                .filter { $0.sleepingClaudeID == nil }
+            resumable
+                .filter(claudeChain)
                 .map {
                     ClaudeResume.Terminal(
                         id: $0.id,
                         claudeSessionID: $0.claudeSessionID,
                         transcriptPath: $0.transcriptPath,
                         currentDirectory: $0.currentDirectory)
-                })
+                }).merging(otherAgents) { claude, _ in claude }
 
         // `restoreLiveDurableIDs` was resolved in `applyRestore`, before any of
         // this state was published — so every surface built from here on (this

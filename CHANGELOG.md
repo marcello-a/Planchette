@@ -8,6 +8,21 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 
 ## [Unreleased]
 
+### Added
+- **Live states for nine more coding agents:** Gemini CLI, Qwen Code, GitHub Copilot CLI, Grok,
+  Mistral Vibe, Kimi Code, Factory Droid, Augment Auggie and Cline. Planchette adds its hooks to
+  each agent's own config when the agent is installed, so a terminal shows running, waiting, done
+  and error as it does for Claude Code. A question that an agent's hooks do not report (Cursor CLI,
+  Cline) is read off its screen. After a restart, each agent's conversation comes back with its
+  own resume command (`gemini --resume <id>`, `codex resume <id>`, …); Mistral Vibe, Droid and
+  Auggie get their scrollback back, as a plain shell does.
+
+### Fixed
+- **A Cursor CLI or Grok terminal is no longer taken for Claude Code.** Both run Planchette's
+  Claude hooks; Planchette now tells them apart by what the hooks send.
+- **A Codex terminal resumes its own conversation after a restart.** It ran `claude --resume`
+  with the Codex id, which ended in Claude's picker or a new Claude session.
+
 ## [0.2.58] — 2026-11-30
 
 ### Fixed

@@ -431,19 +431,26 @@ final class HookServer {
             Log.error("hook-server.payload_no_session", "hook-server: payload without valid planchette_session, ignored")
             return false
         }
-        let event = obj["event"] as? [String: Any] ?? [:]
-        let hookEvent = event["hook_event_name"] as? String ?? ""
-        // Which agent spoke — the hook script passes its own label.
-        let agent = AgentKind(hookLabel: obj["agent"] as? String)
+        let rawEvent = obj["event"] as? [String: Any] ?? [:]
 
         // Not a Claude Code event: sent by the PEON_CLICK_COMMAND we inject,
         // when the user clicks a desktop notification for this session.
-        if hookEvent == "PlanchetteFocus" {
+        if rawEvent["hook_event_name"] as? String == "PlanchetteFocus" {
             DispatchQueue.main.async { [weak self] in
                 self?.appState?.focusSession(sessionID)
             }
             return false
         }
+
+        // Which agent spoke: the label its hook command carries, unless the payload says
+        // it is another agent running Claude's hooks (Cursor, Grok). Its event in Claude
+        // Code's words (`AgentHooks`); one that means nothing for the state keeps only
+        // its proof of life — an empty event name changes no state.
+        let label = AgentKind(hookLabel: obj["agent"] as? String)
+        let agent = AgentHooks.identify(label: label, event: rawEvent)
+        if AgentHooks.isClaudeHookCopy(label: label, agent: agent) { return false }
+        let event = AgentHooks.normalize(agent, rawEvent) ?? AgentHooks.ignored(agent, rawEvent)
+        let hookEvent = event["hook_event_name"] as? String ?? ""
 
         let claudeSessionID = event["session_id"] as? String
         let transcriptPath = event["transcript_path"] as? String

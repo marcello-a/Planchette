@@ -1,6 +1,7 @@
 # Tests from macos/Planchette/Tests/PlanchetteTests that run on Linux as they are
 # (scripts/link-shared.sh links them into Tests/PlanchetteTests). Left out: the tests
 # that also check macOS view types (sprites, washes, highlights, the fake hook apps).
+AgentHooksTests.swift
 DurableStateTests.swift
 FileLinkTests.swift
 FindTests.swift

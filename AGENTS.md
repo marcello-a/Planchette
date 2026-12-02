@@ -65,6 +65,8 @@ groups terminals by project. See [README.md](README.md) and
 | `GhosttyRuntime.swift` | libghostty app instance + C-API callbacks (title/pwd/clipboard) |
 | `GhosttySurfaceView.swift` | One PTY-backed terminal surface (`NSView`); `TerminalRegistry` keeps surfaces alive across SwiftUI re-attaches |
 | `HookServer.swift` | Unix-socket server receiving Claude Code hook events |
+| `AgentHooks.swift` | The other agents' hook events in Claude Code's words (`normalize`), and who really sent one (`identify`: Cursor CLI and Grok run the Claude hooks). Pure, table-tested in `AgentHooksTests` with payloads from each agent's source |
+| `AgentHookInstall.swift` | Where the other agents' hooks go (`otherAgentTargets`): a merge into Claude-shaped JSON settings, a file of Planchette's own, or one managed TOML block. Only when the agent's folder exists; never Cursor's (it runs the Claude hooks) |
 | `AIAssist.swift` | Transcript parsing + `claude -p` summarization (opt-in) |
 | `MigrationService.swift` | Import cwds from iTerm2/Terminal.app (AppleScript → `lsof`) |
 | `UpdateService.swift` | GitHub-releases update check |
@@ -123,9 +125,12 @@ script `hook/planchette-hook` where the helper does not run (`HookInstaller.depl
   injected into each terminal. `ScreenDetection.swift` adds a second, weaker
   signal read off the viewport every 1.5s (6s for a terminal that is idle and out of sight,
   or with the app in the background), and `AttentionState.fromScreen`
-  decides who wins: while a full-lifecycle agent (Claude Code) is live, the
+  decides who wins: while a full-lifecycle agent (Claude Code, and every hooked agent
+  but Codex — `AgentKind.reportsFullLifecycle`) is live, the
   screen may **only** escalate to `waiting` on a visible blocker — a hook can
-  miss a permission prompt, the screen cannot. Without hook authority (no
+  miss a permission prompt, the screen cannot. The other agents' questions do not always
+  end with a hook (a refused tool, an Esc), so for them the idle prompt also ends a
+  `waiting`, and the screen takes back a question it raised itself (`endsAtIdlePrompt`). Without hook authority (no
   integration, or an agent that only claims its session) the screen drives every
   state. Never widen that: a scraped pattern must not be able to overrule a hook
   that is talking to us. The one other exception is a turn that ended without any
