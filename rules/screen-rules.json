@@ -1,0 +1,767 @@
+{
+  "agents" : {
+    "auggie" : [
+      {
+        "any" : [
+          [
+            "requires approval:",
+            "allow?"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "auggie_permission_prompt",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+
+        ],
+        "priority" : 900,
+        "skipStateUpdate" : false,
+        "state" : "blocked",
+        "tailLines" : 12,
+        "visibleBlocker" : true
+      },
+      {
+        "any" : [
+          [
+            "to interrupt)"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "auggie_working",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+          "requires approval:",
+          "allow?"
+        ],
+        "priority" : 600,
+        "skipStateUpdate" : false,
+        "state" : "working",
+        "tailLines" : 10,
+        "visibleBlocker" : false
+      }
+    ],
+    "claude" : [
+      {
+        "any" : [
+
+        ],
+        "contains" : [
+          "showing detailed transcript"
+        ],
+        "id" : "claude_transcript_viewer",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+
+        ],
+        "priority" : 1000,
+        "skipStateUpdate" : true,
+        "state" : "unknown",
+        "tailLines" : 4,
+        "visibleBlocker" : false
+      },
+      {
+        "any" : [
+          [
+            "do you want to proceed"
+          ],
+          [
+            "do you want to allow"
+          ],
+          [
+            "do you want to continue"
+          ],
+          [
+            "do you want to use this"
+          ],
+          [
+            "no, and tell claude"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "claude_permission_prompt",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+
+        ],
+        "priority" : 900,
+        "skipStateUpdate" : false,
+        "state" : "blocked",
+        "tailLines" : 12,
+        "visibleBlocker" : true
+      },
+      {
+        "any" : [
+          [
+            "enter to select"
+          ],
+          [
+            "to navigate"
+          ]
+        ],
+        "contains" : [
+          "esc to cancel"
+        ],
+        "id" : "claude_selection_prompt",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+
+        ],
+        "priority" : 880,
+        "skipStateUpdate" : false,
+        "state" : "blocked",
+        "tailLines" : 8,
+        "visibleBlocker" : true
+      },
+      {
+        "any" : [
+
+        ],
+        "contains" : [
+          "what should claude do"
+        ],
+        "id" : "claude_interrupted",
+        "idlePrompt" : false,
+        "interrupted" : true,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+          "esc to interrupt",
+          "enter to interrupt",
+          "esc to cancel",
+          "do you want to"
+        ],
+        "priority" : 800,
+        "skipStateUpdate" : false,
+        "state" : "idle",
+        "tailLines" : 10,
+        "visibleBlocker" : false
+      },
+      {
+        "any" : [
+
+        ],
+        "contains" : [
+
+        ],
+        "id" : "claude_spinner",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+          "(…|\\.\\.\\.)\\s*\\(\\d+\\s*[hms]\\b"
+        ],
+        "none" : [
+          "esc to cancel",
+          "do you want to",
+          "no, and tell claude",
+          "enter to select",
+          "to navigate",
+          "what should claude do"
+        ],
+        "priority" : 750,
+        "skipStateUpdate" : false,
+        "state" : "working",
+        "tailLines" : 14,
+        "visibleBlocker" : false
+      },
+      {
+        "any" : [
+          [
+            "? for shortcuts"
+          ],
+          [
+            "mode on"
+          ],
+          [
+            "shift+tab to cycle"
+          ],
+          [
+            "accept edits on"
+          ],
+          [
+            "bypass permissions on"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "claude_idle_footer",
+        "idlePrompt" : true,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+          "esc to cancel",
+          "do you want to",
+          "esc to interrupt",
+          "enter to interrupt"
+        ],
+        "priority" : 700,
+        "skipStateUpdate" : false,
+        "state" : "idle",
+        "tailLines" : 6,
+        "visibleBlocker" : false
+      },
+      {
+        "any" : [
+          [
+            "esc to interrupt"
+          ],
+          [
+            "enter to interrupt"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "claude_working",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+          "esc to cancel",
+          "do you want to",
+          "no, and tell claude",
+          "enter to select",
+          "to navigate",
+          "what should claude do"
+        ],
+        "priority" : 600,
+        "skipStateUpdate" : false,
+        "state" : "working",
+        "tailLines" : 4,
+        "visibleBlocker" : false
+      }
+    ],
+    "cline" : [
+      {
+        "any" : [
+          [
+            "approve tool call?"
+          ],
+          [
+            "cline needs permission"
+          ],
+          [
+            "cline is asking a question"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "cline_permission_prompt",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+
+        ],
+        "priority" : 900,
+        "skipStateUpdate" : false,
+        "state" : "blocked",
+        "tailLines" : 12,
+        "visibleBlocker" : true
+      },
+      {
+        "any" : [
+          [
+            "(esc to cancel)"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "cline_working",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+          "approve tool call?",
+          "cline needs permission",
+          "cline is asking a question"
+        ],
+        "priority" : 600,
+        "skipStateUpdate" : false,
+        "state" : "working",
+        "tailLines" : 10,
+        "visibleBlocker" : false
+      },
+      {
+        "any" : [
+          [
+            "ask anything..."
+          ],
+          [
+            "plan something..."
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "cline_idle_prompt",
+        "idlePrompt" : true,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+          "(esc to cancel)",
+          "approve tool call?",
+          "cline needs permission",
+          "cline is asking a question"
+        ],
+        "priority" : 500,
+        "skipStateUpdate" : false,
+        "state" : "idle",
+        "tailLines" : 12,
+        "visibleBlocker" : false
+      }
+    ],
+    "codex" : [
+
+    ],
+    "copilot" : [
+      {
+        "any" : [
+          [
+            "no, and tell copilot what to do differently"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "copilot_permission_prompt",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+
+        ],
+        "priority" : 900,
+        "skipStateUpdate" : false,
+        "state" : "blocked",
+        "tailLines" : 12,
+        "visibleBlocker" : true
+      }
+    ],
+    "cursor" : [
+      {
+        "any" : [
+          [
+            "run (once)"
+          ],
+          [
+            "reject & propose changes"
+          ],
+          [
+            "waiting for approval..."
+          ],
+          [
+            "waiting for decision (y/n/p)"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "cursor_permission_prompt",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+
+        ],
+        "priority" : 900,
+        "skipStateUpdate" : false,
+        "state" : "blocked",
+        "tailLines" : 12,
+        "visibleBlocker" : true
+      },
+      {
+        "any" : [
+          [
+            "ctrl+c to stop"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "cursor_working",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+          "run (once)",
+          "reject & propose changes",
+          "waiting for approval...",
+          "waiting for decision (y/n/p)"
+        ],
+        "priority" : 600,
+        "skipStateUpdate" : false,
+        "state" : "working",
+        "tailLines" : 10,
+        "visibleBlocker" : false
+      },
+      {
+        "any" : [
+          [
+            "add a follow-up"
+          ],
+          [
+            "plan, search, build anything"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "cursor_idle_prompt",
+        "idlePrompt" : true,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+          "ctrl+c to stop",
+          "run (once)",
+          "reject & propose changes",
+          "waiting for approval...",
+          "waiting for decision (y/n/p)"
+        ],
+        "priority" : 500,
+        "skipStateUpdate" : false,
+        "state" : "idle",
+        "tailLines" : 12,
+        "visibleBlocker" : false
+      }
+    ],
+    "droid" : [
+      {
+        "any" : [
+          [
+            "waiting for tool confirmation..."
+          ],
+          [
+            "yes, allow",
+            "no, cancel"
+          ],
+          [
+            "pending confirmation..."
+          ],
+          [
+            "no, keep iterating on spec"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "droid_permission_prompt",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+
+        ],
+        "priority" : 900,
+        "skipStateUpdate" : false,
+        "state" : "blocked",
+        "tailLines" : 12,
+        "visibleBlocker" : true
+      },
+      {
+        "any" : [
+          [
+            "(press esc to stop)"
+          ],
+          [
+            "(please wait)"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "droid_working",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+          "waiting for tool confirmation...",
+          "yes, allow",
+          "no, cancel",
+          "pending confirmation...",
+          "no, keep iterating on spec"
+        ],
+        "priority" : 600,
+        "skipStateUpdate" : false,
+        "state" : "working",
+        "tailLines" : 10,
+        "visibleBlocker" : false
+      }
+    ],
+    "gemini" : [
+      {
+        "any" : [
+          [
+            "allow once",
+            "allow for this session"
+          ],
+          [
+            "no, suggest changes (esc)"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "gemini_permission_prompt",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+
+        ],
+        "priority" : 900,
+        "skipStateUpdate" : false,
+        "state" : "blocked",
+        "tailLines" : 12,
+        "visibleBlocker" : true
+      },
+      {
+        "any" : [
+          [
+            "esc to cancel"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "gemini_working",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+          "allow once",
+          "allow for this session",
+          "no, suggest changes (esc)"
+        ],
+        "priority" : 600,
+        "skipStateUpdate" : false,
+        "state" : "working",
+        "tailLines" : 10,
+        "visibleBlocker" : false
+      },
+      {
+        "any" : [
+          [
+            "type your message or @path/to/file"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "gemini_idle_prompt",
+        "idlePrompt" : true,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+          "esc to cancel",
+          "allow once",
+          "allow for this session",
+          "no, suggest changes (esc)"
+        ],
+        "priority" : 500,
+        "skipStateUpdate" : false,
+        "state" : "idle",
+        "tailLines" : 12,
+        "visibleBlocker" : false
+      }
+    ],
+    "qwen" : [
+      {
+        "any" : [
+          [
+            "yes, allow once"
+          ],
+          [
+            "waiting for user confirmation"
+          ],
+          [
+            "no, suggest changes (esc)"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "qwen_permission_prompt",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+
+        ],
+        "priority" : 900,
+        "skipStateUpdate" : false,
+        "state" : "blocked",
+        "tailLines" : 12,
+        "visibleBlocker" : true
+      },
+      {
+        "any" : [
+          [
+            "esc to cancel"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "qwen_working",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+          "yes, allow once",
+          "waiting for user confirmation",
+          "no, suggest changes (esc)"
+        ],
+        "priority" : 600,
+        "skipStateUpdate" : false,
+        "state" : "working",
+        "tailLines" : 10,
+        "visibleBlocker" : false
+      },
+      {
+        "any" : [
+          [
+            "type your message or @path/to/file"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "qwen_idle_prompt",
+        "idlePrompt" : true,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+          "esc to cancel",
+          "yes, allow once",
+          "waiting for user confirmation",
+          "no, suggest changes (esc)"
+        ],
+        "priority" : 500,
+        "skipStateUpdate" : false,
+        "state" : "idle",
+        "tailLines" : 12,
+        "visibleBlocker" : false
+      }
+    ],
+    "vibe" : [
+      {
+        "any" : [
+          [
+            "waiting for approval"
+          ],
+          [
+            "allow for remainder of this session"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "vibe_permission_prompt",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+
+        ],
+        "priority" : 900,
+        "skipStateUpdate" : false,
+        "state" : "blocked",
+        "tailLines" : 12,
+        "visibleBlocker" : true
+      },
+      {
+        "any" : [
+          [
+            "to interrupt"
+          ]
+        ],
+        "contains" : [
+
+        ],
+        "id" : "vibe_working",
+        "idlePrompt" : false,
+        "interrupted" : false,
+        "lineRegex" : [
+
+        ],
+        "none" : [
+          "waiting for approval",
+          "allow for remainder of this session"
+        ],
+        "priority" : 600,
+        "skipStateUpdate" : false,
+        "state" : "working",
+        "tailLines" : 10,
+        "visibleBlocker" : false
+      }
+    ]
+  },
+  "engine" : 1,
+  "version" : 7
+}

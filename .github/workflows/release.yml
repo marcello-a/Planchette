@@ -1,10 +1,24 @@
 name: Build & Release
 
 # Builds GhosttyKit + the app and runs tests on every push to the default
-# branch. When the VERSION file names a version whose tag doesn't exist yet, it
-# also cuts that release (tag + DMG/zip/checksums) — so a merge to main that
-# bumps VERSION publishes automatically. Releasing locally still works too:
-# `scripts/release.sh` (reads the same VERSION file).
+# branch (pull requests: checks.yml), and uploads GhosttyKit as an artifact.
+# When the merged pull request ticked "Trigger new release", then
+# scripts/auto-release.sh decides whether the push releases (tag + DMG/zip/checksums):
+#
+#   - VERSION names a version that is not published yet: that version goes out as
+#     written (a release commit written by hand — a minor or major bump).
+#   - VERSION is already published, and the commits since the last release carry a
+#     feat, fix or perf: the patch number goes up by one, on a commit of its own,
+#     and that goes out. So a merge to main publishes without anyone touching VERSION.
+#
+# A push that carries only chore, docs, test, style or refactor is a build and
+# nothing more; `[skip release]` in the head commit's message opts a push out.
+# Releasing locally still works too: `scripts/release.sh` (reads the same VERSION).
+#
+# A published release then gets the Linux tarballs (linux-release, x86_64 and
+# aarch64), built from the release's tag and attached with a .sha256 each. They are
+# added after the macOS assets and leave them, and SHA256SUMS, untouched: the
+# updater picks its files by name (UpdateService `asset(named:)`).
 
 on:
   push:
@@ -13,9 +27,15 @@ on:
       - '**.md'
       - 'docs/**'
   workflow_dispatch:
+    inputs:
+      linux_tag:
+        description: "Only build the Linux tarballs for this existing release tag (e.g. v0.2.57) and attach them"
+        required: false
+        default: ""
 
 permissions:
   contents: write
+  pull-requests: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -26,60 +46,142 @@ jobs:
     # macos-15 ships a recent macOS SDK; ghostty v1.3.1 needs CoreVideo symbols
     # (e.g. kCVPixelFormatType_30RGB_r210) absent from the older 14.x SDK.
     runs-on: macos-15
+    # A manual run with a Linux tag only backfills that release (linux-release).
+    if: github.event.inputs.linux_tag == '' || github.event.inputs.linux_tag == null
+    outputs:
+      tag: ${{ steps.published.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
           fetch-depth: 0
 
-      - name: Use latest Xcode
-        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1)/Contents/Developer" || true
-
       - name: Read version
         id: ver
         run: echo "version=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
 
-      - name: Install Zig 0.15.2
-        uses: mlugg/setup-zig@v2
-        with:
-          version: 0.15.2
-
-      - name: Cache GhosttyKit build
-        uses: actions/cache@v4
-        with:
-          path: |
-            vendor/ghostty/.zig-cache
-            vendor/ghostty/zig-out
-            ~/.cache/zig
-          key: ghostty-${{ runner.os }}-${{ hashFiles('.gitmodules') }}-v1.3.1
-
-      - name: Build GhosttyKit
-        run: |
-          set -eu
-          ( cd vendor/ghostty && zig build -Demit-macos-app=false -Dxcframework-target=native -Doptimize=ReleaseFast )
-          cp -R vendor/ghostty/macos/GhosttyKit.xcframework macos/Planchette/
+      # Xcode, Zig 0.15.2, the cached build, and the "GhosttyKit" artifact — shared with the
+      # pull request checks (.github/actions/ghosttykit).
+      - uses: ./.github/actions/ghosttykit
 
       - name: Test
         run: cd macos/Planchette && swift test
 
-      - name: Release (only if this version isn't published yet)
+      - name: Test the release rules
+        run: sh scripts/test-auto-release.sh
+
+      - name: Test the libghostty patches
+        run: sh scripts/test-ghostty-patches.sh
+
+      - name: Test the native hook forwarder
+        run: sh scripts/test-hook-helper.sh
+
+      # A merge releases only when its pull request has "Trigger new release" ticked
+      # (.github/pull_request_template.md). A push without a pull request does not
+      # release; a manual run (workflow_dispatch) always may.
+      - name: Does the merged PR ask for a release?
+        id: ask
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          VERSION="${{ steps.ver.outputs.version }}"
-          TAG="v$VERSION"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "≡ $TAG already published — build + test only, no release."
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          echo "→ publishing $TAG"
+          BODY="$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" --jq '.[0].body // ""')"
+          if printf '%s\n' "$BODY" | grep -Eqi '^[[:space:]]*[-*] \[x\] .*trigger new release'; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "≡ the pull request does not tick 'Trigger new release' — build + test only."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The newest release before this run: `published` below counts only a release
+      # this run made, so a manual run on a commit that is already released does not
+      # rebuild and replace its Linux tarballs.
+      - name: Newest release before this run
+        id: before
+        if: steps.ask.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "tag=$(gh release list --repo '${{ github.repository }}' --limit 1 --json tagName --jq '.[0].tagName // ""')" >> "$GITHUB_OUTPUT"
+
+      - name: Release (when this push carries something to release)
+        if: steps.ask.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          sh scripts/package.sh "$VERSION"
-          git tag -a "$TAG" -m "Planchette $VERSION"
-          git push origin "$TAG"
-          gh release create "$TAG" \
-            dist/Planchette.dmg dist/Planchette.zip dist/SHA256SUMS \
-            --title "Planchette $VERSION" \
-            --notes "Automated release $VERSION. Existing users get this via the in-app updater (Install & Relaunch); new users can download Planchette.dmg."
+          # The same release script a maintainer runs by hand — deliberately, so an
+          # automated release and a local one cannot differ. It carries the one
+          # thing a hand-written `gh release create` here kept losing: the release
+          # body IS this version's CHANGELOG section, and the app reads it back to
+          # show "What's new" in the update dialog (ReleaseNotes.swift). A generic
+          # "Automated release 0.2.32" left every updating user with nothing to read.
+          sh scripts/auto-release.sh
+
+      # What linux-release attaches to. Published means: the tag of VERSION (which
+      # auto-release.sh may have just bumped) points at HEAD, GitHub has a release for
+      # it, and it was not there before this run. A run that released nothing — no
+      # feat/fix/perf, another run took over, the commit was released already — leaves
+      # the tag empty, and linux-release does not run.
+      - name: Which release did this run publish?
+        id: published
+        if: steps.ask.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          TAG="v$(tr -d '[:space:]' < VERSION)"
+          git fetch -q --tags origin
+          if [ "$TAG" != "${{ steps.before.outputs.tag }}" ] \
+             && [ "$(git rev-parse -q --verify "refs/tags/$TAG^{commit}" || true)" = "$(git rev-parse HEAD)" ] \
+             && gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "→ released $TAG: the Linux tarballs follow"
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          fi
+
+  linux-release:
+    # The Linux preview (linux/README.md), built from the tag the release job just
+    # published — or, from a manual run with `linux_tag`, from that existing release
+    # (a release made outside CI, or one whose Linux job failed) — one tarball per
+    # architecture. `always()`: the release job is skipped on a backfill.
+    needs: build-release
+    if: always() && (github.event.inputs.linux_tag != '' && github.event.inputs.linux_tag != null || needs.build-release.outputs.tag != '')
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    container: swift:6.2-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.linux_tag || needs.build-release.outputs.tag }}
+
+      - name: Install GTK 4, VTE and gh
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            libgtk-4-dev libvte-2.91-gtk4-dev pkg-config imagemagick gh
+
+      - name: Test the shared logic on Linux
+        run: cd linux && ./scripts/link-shared.sh && swift test
+
+      - name: Package
+        run: bash linux/scripts/package.sh
+
+      - name: The packaged app starts
+        run: linux/dist/planchette-*/bin/planchette-app --version
+
+      # --clobber: a rerun of a failed upload replaces what the first try left.
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ github.event.inputs.linux_tag || needs.build-release.outputs.tag }}" \
+            linux/dist/*.tar.gz linux/dist/*.tar.gz.sha256 \
+            --clobber --repo "${{ github.repository }}"
