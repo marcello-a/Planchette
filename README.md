@@ -2,6 +2,9 @@
   <img src="docs/images/icon.png" width="128" height="128" alt="Planchette">
 </p>
 
+[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/boneslab)
+
+> *points you to the session that speaks.*
 <h1 align="center">Planchette</h1>
 
 <p align="center">
@@ -416,6 +419,11 @@ every release, without the notepad, the Jira, to-do and Reviews panels or auto-u
 
 ---
 
+## Support
+
+Planchette is free and open source. If it saves you time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/boneslab) ☕
+
+## License
 *A planchette is the pointer on a Ouija board: in a séance with many spirits, it
 moves to the one that has something to say.*
 
