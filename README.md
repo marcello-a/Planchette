@@ -2,13 +2,19 @@
   <img src="docs/images/icon.png" width="128" height="128" alt="Planchette">
 </p>
 
-[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/boneslab)
-
-> *points you to the session that speaks.*
 <h1 align="center">Planchette</h1>
 
 <p align="center">
   <b>Run many AI coding agents at once and always know which one needs you.</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/marcello-a/Planchette/releases/latest"><img src="https://img.shields.io/github/v/release/marcello-a/Planchette?label=release" alt="Latest release"></a>
+  <a href="https://github.com/marcello-a/Planchette/actions/workflows/release.yml"><img src="https://github.com/marcello-a/Planchette/actions/workflows/release.yml/badge.svg" alt="Build &amp; Release"></a>
+  <a href="https://github.com/marcello-a/Planchette/releases"><img src="https://img.shields.io/github/downloads/marcello-a/Planchette/total" alt="Downloads"></a>
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20preview-555" alt="Platform: macOS, Linux preview">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/marcello-a/Planchette" alt="MIT license"></a>
+  <a href="https://ko-fi.com/boneslab"><img src="https://img.shields.io/badge/Ko--fi-Support-ff5e5b?logo=ko-fi&logoColor=white" alt="Support on Ko-fi"></a>
 </p>
 
 <p align="center">
@@ -417,13 +423,12 @@ scripts/perf/with_displays.sh 900 python3 scripts/perf/screenshots.py \
 macOS ships and updates itself. Linux is a preview: x86_64 and aarch64 tarballs come with
 every release, without the notepad, the Jira, to-do and Reviews panels or auto-update yet.
 
----
-
 ## Support
 
 Planchette is free and open source. If it saves you time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/boneslab) ☕
 
-## License
+---
+
 *A planchette is the pointer on a Ouija board: in a séance with many spirits, it
 moves to the one that has something to say.*
 
