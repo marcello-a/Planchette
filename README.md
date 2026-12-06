@@ -1,5 +1,7 @@
 # Planchette 🔮
 
+[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/boneslab)
+
 > *points you to the session that speaks.*
 
 A native terminal IDE for running many AI coding agents at once, built on the
@@ -80,6 +82,10 @@ docs/             Concept & architecture docs
 ## Platforms
 
 macOS and Linux, native UI on both — no Electron.
+
+## Support
+
+Planchette is free and open source. If it saves you time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/boneslab) ☕
 
 ## License
 
