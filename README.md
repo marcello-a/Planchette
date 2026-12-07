@@ -425,7 +425,9 @@ every release, without the notepad, the Jira, to-do and Reviews panels or auto-u
 
 ## Support
 
-Planchette is free and open source. If it saves you time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/boneslab) ☕
+Planchette is free and open source. If it saves you time, you can buy me a coffee on Ko-fi:
+
+<a href="https://ko-fi.com/boneslab"><img src="https://storage.ko-fi.com/cdn/kofi2.png?v=6" height="40" alt="Buy me a coffee at ko-fi.com"></a>
 
 ---
 
