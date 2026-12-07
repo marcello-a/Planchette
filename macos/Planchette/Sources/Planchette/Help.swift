@@ -200,6 +200,7 @@ enum Help {
             Entry(.settingsTitle, .settingsHelp, shortcut: "⌘,"),
             Entry(.language, .languageHelp, where: .helpWhereSettingsGeneral),
             Entry(.appearance, .appearanceHelp, where: .helpWhereSettingsGeneral),
+            Entry(.supportPlanchette, .supportPlanchetteHelp, where: .helpWhereMenuBar),
         ]),
         Section(titleKey: .aiSection, entries: [
             Entry(.aiAssist, .aiExplanation, where: .helpWhereSettingsGeneral),
@@ -238,6 +239,9 @@ enum Help {
 
     /// A pre-filled GitHub "feature request" issue. The version goes in the body
     /// because the first question on any request is "which build?".
+    /// Where "Support Planchette…" in the Help menu leads.
+    static let supportURL = URL(string: "https://ko-fi.com/boneslab")!
+
     static func featureRequestURL(version: String) -> URL? {
         var components = URLComponents(string: "https://github.com/marcello-a/Planchette/issues/new")
         components?.queryItems = [
