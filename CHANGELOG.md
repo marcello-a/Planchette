@@ -9,6 +9,8 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 ## [Unreleased]
 
 ### Added
+- **Support Planchette…** in the Help menu opens the project's Ko-fi page. Planchette stays free
+  and open source; this is for anyone who wants to buy the developer a coffee.
 - **Live states for nine more coding agents:** Gemini CLI, Qwen Code, GitHub Copilot CLI, Grok,
   Mistral Vibe, Kimi Code, Factory Droid, Augment Auggie and Cline. Planchette adds its hooks to
   each agent's own config when the agent is installed, so a terminal shows running, waiting, done

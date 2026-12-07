@@ -72,6 +72,10 @@ struct PlanchetteApp: App {
             CommandGroup(after: .appInfo) {
                 Button(L10n.t(.checkForUpdates)) { delegate.updater.checkNow() }
             }
+            // Where a Mac app keeps its links out: the Help menu.
+            CommandGroup(after: .help) {
+                Button(L10n.t(.supportPlanchette)) { NSWorkspace.shared.open(Help.supportURL) }
+            }
         }
 
         Settings {
