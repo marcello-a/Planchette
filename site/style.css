@@ -195,7 +195,8 @@ section { padding: 4.5rem 0; border-top: 1px solid var(--line); }
 section > .wrap > h2 + p, section > .wrap > h2 + .lede { margin-top: 1rem; }
 
 .shot { margin: 2.5rem 0 0; }
-.shot img { border-radius: 14px; box-shadow: 0 30px 70px -35px rgb(0 0 0 / 0.75); }
+.shot img, .shot video { border-radius: 14px; box-shadow: 0 30px 70px -35px rgb(0 0 0 / 0.75); }
+video.clip { display: block; width: 100%; height: auto; background: var(--night-raised); }
 figcaption { margin-top: 0.8rem; font-size: 0.9375rem; color: var(--mist); max-width: var(--measure); }
 
 /* The five states, as a definition list: color, name, meaning, source. */
@@ -221,7 +222,7 @@ figcaption { margin-top: 0.8rem; font-size: 0.9375rem; color: var(--mist); max-w
 .feature li::before { content: ""; position: absolute; left: 0; top: 1.15rem; width: 0.45rem; height: 1px; background: var(--mist); }
 .feature li strong { color: var(--bone); font-weight: 600; }
 .feature figure { margin: 0; }
-.feature figure img { border-radius: 12px; box-shadow: 0 24px 60px -30px rgb(0 0 0 / 0.7); }
+.feature figure img, .feature figure video { border-radius: 12px; box-shadow: 0 24px 60px -30px rgb(0 0 0 / 0.7); }
 .feature figure.narrow img { max-width: min(100%, 420px); margin-left: auto; margin-right: auto; }
 
 /* What survives what: the README's table. */

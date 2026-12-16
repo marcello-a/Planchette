@@ -17,7 +17,7 @@
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="The Planchette pointer resting on the one terminal, out of six, that waits for an answer">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="pointer.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="preload" href="fonts/YoungSerif-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -75,12 +75,12 @@
   <figure class="hero-board" style="margin:0">
     <div class="board">
     <img class="pointer" src="pointer-board.svg" alt="" width="44" height="44">
-    <ol class="rows" aria-label="Six terminals. The pointer stops at checkout, which waits for an answer.">
-      <li class="row running"><span class="glyph"></span><span class="name">storefront</span><span class="state">Running</span><span class="task">Splitting the cart summary</span></li>
-      <li class="row done"><span class="glyph"></span><span class="name">storefront-api</span><span class="state">Done</span><span class="task">Rate limiter respects the per-key window</span></li>
-      <li class="row running"><span class="glyph"></span><span class="name">design-system</span><span class="state">Running</span><span class="task">Publishing the release candidate</span></li>
-      <li class="row waiting target"><span class="glyph"></span><span class="name">checkout</span><span class="state">Waiting for you</span><span class="task">Run npm run e2e?  1. Yes  2. No</span></li>
-      <li class="row error"><span class="glyph"></span><span class="name">infra</span><span class="state">Error</span><span class="task">Tests failed: 3 of 57</span></li>
+    <ol class="rows" aria-label="Six terminals. The pointer stops at web-app, which waits for an answer.">
+      <li class="row running"><span class="glyph"></span><span class="name">infra</span><span class="state">Running</span><span class="task">Warming 412 paths after the deploy</span></li>
+      <li class="row done"><span class="glyph"></span><span class="name">ios-app</span><span class="state">Done</span><span class="task">Express checkout ships behind a flag</span></li>
+      <li class="row done"><span class="glyph"></span><span class="name">design-system</span><span class="state">Done</span><span class="task">Spacing tokens use the new scale</span></li>
+      <li class="row waiting target"><span class="glyph"></span><span class="name">web-app</span><span class="state">Waiting for you</span><span class="task">Run npm run e2e?  1. Yes  2. No</span></li>
+      <li class="row error"><span class="glyph"></span><span class="name">api</span><span class="state">Error</span><span class="task">Tests failed: 2 of 120</span></li>
       <li class="row free"><span class="glyph"></span><span class="name">docs</span><span class="state">Free</span><span class="task">Nothing running</span></li>
     </ol>
     </div>
@@ -94,8 +94,11 @@
     <p class="lede">Terminals sit in projects, projects in folders. The panel on the right lists only
       what wants you: questions and errors first, the oldest on top. ⌘⇧K jumps to the most urgent one.</p>
     <figure class="shot">
-      <img src="img/overview.png" width="1800" height="1144" loading="lazy"
-           alt="Planchette with three projects in a folder. One terminal asks for permission to run the e2e tests, one failed, one is done; the notifications panel lists them in that order.">
+      <video class="clip" autoplay muted loop playsinline preload="metadata" poster="media/hero.jpg"
+             width="1920" height="1200" aria-label="Six projects in one window. ios-app finishes and turns green; web-app asks for permission and turns blue; ⌘⇧K jumps to it; the answer sends it back to work.">
+        <source src="media/hero.av1.mp4" type='video/mp4; codecs="av01.0.08M.08"'>
+        <source src="media/hero.mp4" type="video/mp4">
+      </video>
     </figure>
   </div>
 </section>
@@ -135,6 +138,13 @@
     <p class="small quiet" style="margin-top:1rem">No app can keep a process alive through a reboot. With tmux installed
       (<code>brew install tmux</code>), the agent keeps working while Planchette is closed, and the next
       launch re-attaches to the live session.</p>
+    <figure class="shot">
+      <video class="clip" autoplay muted loop playsinline preload="metadata" poster="media/restore.jpg"
+             width="1920" height="1200" aria-label="An e2e run counts its specs in a durable terminal. ⌘Q closes Planchette; at the next launch the run is further on and everything is back.">
+        <source src="media/restore.av1.mp4" type='video/mp4; codecs="av01.0.08M.08"'>
+        <source src="media/restore.mp4" type="video/mp4">
+      </video>
+    </figure>
   </div>
 </section>
 
@@ -150,32 +160,17 @@
       </ul>
     </div>
     <figure>
-      <img src="img/notepad.gif" width="960" height="567" loading="lazy"
-           alt="The notepad: three prompts written ahead. The return arrow sends one to the terminal; the down arrow adds the next one as a draft.">
-    </figure>
-  </div>
-</section>
-
-<section aria-labelledby="reviews">
-  <div class="wrap feature flip">
-    <div>
-      <h2 id="reviews">Pull requests that wait for your review.</h2>
-      <ul>
-        <li><strong>Claude reviews each request</strong> in a checkout that nobody works in, or in a temporary worktree.</li>
-        <li><strong>You decide per finding:</strong> comment, fix or skip.</li>
-        <li><strong>Nothing reaches GitHub</strong> before you click send.</li>
-      </ul>
-      <p class="small quiet" style="margin-top:1rem">An alpha feature, off by default. It needs the GitHub CLI (<code>gh</code>).</p>
-    </div>
-    <figure class="narrow">
-      <img src="img/reviews.gif" width="600" height="856" loading="lazy"
-           alt="The Reviews panel: a pull request asks for a review, Claude reviews it in its own terminal, the findings come back with comment, fix or skip preselected, and Send review posts them.">
+      <video class="clip" autoplay muted loop playsinline preload="metadata" poster="media/notepad.jpg"
+             width="1920" height="1200" aria-label="The notepad opens with ⌘J beside the terminal. A third prompt is written while the agent works; when it is done, ⌘↩ sends the first one.">
+        <source src="media/notepad.av1.mp4" type='video/mp4; codecs="av01.0.08M.08"'>
+        <source src="media/notepad.mp4" type="video/mp4">
+      </video>
     </figure>
   </div>
 </section>
 
 <section aria-labelledby="find">
-  <div class="wrap feature">
+  <div class="wrap feature flip">
     <div>
       <h2 id="find">Find the one that asks, in any project.</h2>
       <ul>
@@ -185,8 +180,11 @@
       </ul>
     </div>
     <figure>
-      <img src="img/tour.gif" width="960" height="600" loading="lazy"
-           alt="A question arrives in another project. Search finds it, Enter jumps there, and find marks the text in its terminal.">
+      <video class="clip" autoplay muted loop playsinline preload="metadata" poster="media/search.jpg"
+             width="1920" height="1200" aria-label="⌘K opens the search over every project. Typing rate finds the failing rate limiter terminal; Enter jumps there.">
+        <source src="media/search.av1.mp4" type='video/mp4; codecs="av01.0.08M.08"'>
+        <source src="media/search.mp4" type="video/mp4">
+      </video>
     </figure>
   </div>
 </section>
@@ -330,6 +328,20 @@
       });
     });
   });
+
+  // The clips play only while they are on screen, and not at all for "reduce motion":
+  // then each one shows its first frame (the poster) and offers its controls.
+  var clips = document.querySelectorAll("video.clip");
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    clips.forEach(function (clip) { clip.removeAttribute("autoplay"); clip.pause(); clip.controls = true; });
+  } else if ("IntersectionObserver" in window) {
+    var watch = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) { entry.target.play().catch(function () {}); } else { entry.target.pause(); }
+      });
+    }, { threshold: 0.25 });
+    clips.forEach(function (clip) { watch.observe(clip); });
+  }
 </script>
 </body>
 </html>

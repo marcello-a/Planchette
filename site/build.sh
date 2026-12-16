@@ -22,14 +22,13 @@ BUILD_DATE="$(git -C "$ROOT" log -1 --format=%cs -- site/privacy.html 2>/dev/nul
 [ -n "$BUILD_DATE" ] || BUILD_DATE="$(date +%Y-%m-%d)"
 
 rm -rf "$OUT"
-mkdir -p "$OUT/img" "$OUT/fonts"
+mkdir -p "$OUT/fonts" "$OUT/media"
 
 cp "$SRC"/*.html "$SRC"/*.css "$SRC"/*.svg "$OUT/"
 [ -f "$SRC/og.png" ] && cp "$SRC/og.png" "$OUT/"
 cp "$SRC"/fonts/* "$OUT/fonts/"
 cp "$ROOT/docs/images/icon.png" "$OUT/icon.png"
-cp "$ROOT/docs/images/overview.png" "$ROOT/docs/images/tour.gif" "$OUT/img/"
-cp "$ROOT/hints/notepad.gif" "$ROOT/hints/reviews.gif" "$OUT/img/"
+cp "$ROOT"/site/media/* "$OUT/media/"
 
 for page in "$OUT"/*.html; do
     sed -e "s|{{VERSION}}|$VERSION|g" \

@@ -670,7 +670,7 @@ enum L10n {
         .detailBackgroundTasks: "Background agents and shells", .detailBackgroundTasksHelp: "A small terminal symbol under the state icon while Claude runs agents or shells in the background. With more than one, a number shows how many.", .backgroundTasksTooltip: "Running in the background:", .backgroundShell: "Shell", .backgroundAgent: "Agent", .backgroundTasksMore: "… and %d more",
         // Reviews
         .reviewsPanel: "Reviews",
-        .reviewsPanelHelp: "Show the pull requests that wait for your review",
+        .reviewsPanelHelp: "Show the Reviews panel on the right",
         .reviewsRefresh: "Check GitHub now",
         .reviewsCheckedAt: "Checked at %@",
         .reviewsOnlyMine: "Only mine",
@@ -1206,7 +1206,7 @@ enum L10n {
         .detailBackgroundTasks: "Hintergrund-Agents und -Shells", .detailBackgroundTasksHelp: "Ein kleines Terminal-Symbol unter dem Status-Symbol, solange Claude Agents oder Shells im Hintergrund laufen lässt. Bei mehr als einem zeigt eine Zahl, wie viele es sind.", .backgroundTasksTooltip: "Läuft im Hintergrund:", .backgroundShell: "Shell", .backgroundAgent: "Agent", .backgroundTasksMore: "… und %d weitere",
         // Reviews
         .reviewsPanel: "Reviews",
-        .reviewsPanelHelp: "Pull Requests zeigen, die auf dein Review warten",
+        .reviewsPanelHelp: "Reviews-Sidebar rechts anzeigen",
         .reviewsRefresh: "Jetzt bei GitHub nachsehen",
         .reviewsCheckedAt: "Geprüft um %@",
         .reviewsOnlyMine: "Nur meine",
@@ -1742,7 +1742,7 @@ enum L10n {
         .detailBackgroundTasks: "Agents et shells en arrière-plan", .detailBackgroundTasksHelp: "Un petit symbole de terminal sous l’icône d’état tant que Claude exécute des agents ou des shells en arrière-plan. À partir de deux, un nombre indique combien il y en a.", .backgroundTasksTooltip: "S’exécute en arrière-plan :", .backgroundShell: "Shell", .backgroundAgent: "Agent", .backgroundTasksMore: "… et %d de plus",
         // Reviews
         .reviewsPanel: "Revues",
-        .reviewsPanelHelp: "Afficher les pull requests qui attendent votre revue",
+        .reviewsPanelHelp: "Afficher le panneau Revues à droite",
         .reviewsRefresh: "Vérifier GitHub maintenant",
         .reviewsCheckedAt: "Vérifié à %@",
         .reviewsOnlyMine: "Les miennes seulement",
@@ -2278,7 +2278,7 @@ enum L10n {
         .detailBackgroundTasks: "Agentes y shells en segundo plano", .detailBackgroundTasksHelp: "Un pequeño símbolo de terminal bajo el icono de estado mientras Claude ejecuta agentes o shells en segundo plano. Con más de uno, un número indica cuántos hay.", .backgroundTasksTooltip: "Se ejecuta en segundo plano:", .backgroundShell: "Shell", .backgroundAgent: "Agente", .backgroundTasksMore: "… y %d más",
         // Reviews
         .reviewsPanel: "Revisiones",
-        .reviewsPanelHelp: "Mostrar los pull requests que esperan tu revisión",
+        .reviewsPanelHelp: "Mostrar el panel Revisiones a la derecha",
         .reviewsRefresh: "Consultar GitHub ahora",
         .reviewsCheckedAt: "Consultado a las %@",
         .reviewsOnlyMine: "Solo las mías",
@@ -2814,7 +2814,7 @@ enum L10n {
         .detailBackgroundTasks: "Agenti e shell in background", .detailBackgroundTasksHelp: "Un piccolo simbolo di terminale sotto l’icona di stato mentre Claude esegue agenti o shell in background. Con più di uno, un numero indica quanti sono.", .backgroundTasksTooltip: "In esecuzione in background:", .backgroundShell: "Shell", .backgroundAgent: "Agente", .backgroundTasksMore: "… e altri %d",
         // Reviews
         .reviewsPanel: "Revisioni",
-        .reviewsPanelHelp: "Mostra le pull request che attendono la tua revisione",
+        .reviewsPanelHelp: "Mostra il pannello Revisioni a destra",
         .reviewsRefresh: "Controlla GitHub ora",
         .reviewsCheckedAt: "Controllato alle %@",
         .reviewsOnlyMine: "Solo le mie",
@@ -3350,7 +3350,7 @@ enum L10n {
         .detailBackgroundTasks: "Achtergrondagents en -shells", .detailBackgroundTasksHelp: "Een klein terminalsymbool onder het statuspictogram zolang Claude agents of shells op de achtergrond laat draaien. Bij meer dan één toont een getal hoeveel het er zijn.", .backgroundTasksTooltip: "Draait op de achtergrond:", .backgroundShell: "Shell", .backgroundAgent: "Agent", .backgroundTasksMore: "… en nog %d",
         // Reviews
         .reviewsPanel: "Reviews",
-        .reviewsPanelHelp: "Toon de pull requests die op jouw review wachten",
+        .reviewsPanelHelp: "Toon het Reviews-paneel rechts",
         .reviewsRefresh: "Nu op GitHub kijken",
         .reviewsCheckedAt: "Gecontroleerd om %@",
         .reviewsOnlyMine: "Alleen de mijne",
@@ -3886,7 +3886,7 @@ enum L10n {
         .detailBackgroundTasks: "Agentes e shells em segundo plano", .detailBackgroundTasksHelp: "Um pequeno símbolo de terminal sob o ícone de estado enquanto o Claude executa agentes ou shells em segundo plano. Com mais de um, um número mostra quantos são.", .backgroundTasksTooltip: "Em execução em segundo plano:", .backgroundShell: "Shell", .backgroundAgent: "Agente", .backgroundTasksMore: "… e mais %d",
         // Reviews
         .reviewsPanel: "Revisões",
-        .reviewsPanelHelp: "Mostrar os pull requests que esperam a tua revisão",
+        .reviewsPanelHelp: "Mostrar o painel Revisões à direita",
         .reviewsRefresh: "Verificar o GitHub agora",
         .reviewsCheckedAt: "Verificado às %@",
         .reviewsOnlyMine: "Apenas as minhas",

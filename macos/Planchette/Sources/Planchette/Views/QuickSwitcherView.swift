@@ -10,6 +10,7 @@ struct QuickSwitcherView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var highlighted = 0
+    @State private var listHeight: CGFloat = 0
     @FocusState private var fieldFocused: Bool
 
     /// What the search knows, taken the moment the switcher opens. Ranking against
@@ -54,8 +55,13 @@ struct QuickSwitcherView: View {
                                 .onTapGesture { open(at: index) }
                         }
                     }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
                 }
-                .frame(maxHeight: 320)
+                // A sheet sizes itself to the ideal height of what it holds, and a scroll view
+                // has none of its own: with only a maximum, the list collapsed to nothing on
+                // macOS 27 (Enter still opened the first hit nobody could see). So the list is
+                // as tall as its rows, up to 320.
+                .frame(height: min(listHeight, 320))
                 .onChange(of: highlighted) {
                     if let id = results[safe: highlighted]?.session.id { proxy.scrollTo(id) }
                 }

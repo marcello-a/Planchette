@@ -9,6 +9,9 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 ## [Unreleased]
 
 ### Added
+- **New demo media:** the site and the README show short videos of the real app (a question
+  arrives and ⌘⇧K jumps to it, the notepad, the search, a durable terminal that survives ⌘Q), and a
+  demo video is ready for the launch.
 - **Support Planchette…** in the Help menu opens the project's Ko-fi page. Planchette stays free
   and open source; this is for anyone who wants to buy the developer a coffee.
 - **Live states for nine more coding agents:** Gemini CLI, Qwen Code, GitHub Copilot CLI, Grok,
@@ -28,6 +31,9 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 - The examples in Settings → Tabs and in the help use a neutral ticket key (`ABC-1902`).
 
 ### Fixed
+- **The search shows its results again on macOS 27.** The list under the search field had no
+  height, so the search looked empty while Return still opened the first hit. The list now has the
+  height of its rows, up to the usual limit.
 - **A Cursor CLI or Grok terminal is no longer taken for Claude Code.** Both run Planchette's
   Claude hooks; Planchette now tells them apart by what the hooks send.
 - **A turn stopped with Esc in Droid or Auggie ends,** instead of showing running until the next
