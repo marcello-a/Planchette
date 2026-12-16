@@ -498,7 +498,8 @@ final class GhosttySurfaceNSView: NSView {
     override func rightMouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         sendMousePos(event)
-        guard let surface, !isDurableTerminal else { return super.rightMouseDown(with: event) }
+        if isDurableTerminal, surface != nil { return openDurableContextMenu(event) }
+        guard let surface else { return super.rightMouseDown(with: event) }
         if ghostty_surface_mouse_button(
             surface, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_RIGHT, event.modifierFlags.ghosttyMods) {
             return   // consumed by the terminal app
@@ -520,6 +521,35 @@ final class GhosttySurfaceNSView: NSView {
 
     override func rightMouseDragged(with event: NSEvent) { sendMousePos(event) }
 
+    /// Whether tmux held a selection when this durable terminal's menu was built.
+    private var tmuxSelectionForMenu = false
+    /// A durable terminal's menu is waiting for tmux: a second right-click meanwhile opens no
+    /// second menu.
+    private var durableMenuPending = false
+
+    /// A durable terminal's mouse selection is tmux's (see `Durable.hasSelection`), so
+    /// the menu asks tmux before it opens — off the main thread. The menu then opens from
+    /// a run-loop callout: its tracking loop, started from a main-actor continuation,
+    /// would stop the main queue (libghostty's tick, hook events) while it is open.
+    private func openDurableContextMenu(_ event: NSEvent) {
+        guard !durableMenuPending else { return }
+        durableMenuPending = true
+        let id = sessionID
+        Task { @MainActor [weak self] in
+            let selected = await Task.detached { Durable.hasSelection(in: id) }.value
+            guard let self else { return }
+            self.durableMenuPending = false
+            // The user may have left the terminal while tmux answered.
+            guard self.window != nil, !self.isHiddenOrHasHiddenAncestor else { return }
+            self.tmuxSelectionForMenu = selected
+            defer { self.tmuxSelectionForMenu = false }
+            guard let menu = self.menu(for: event) else { return }
+            await ModalAlert.runFromRunLoop {
+                NSMenu.popUpContextMenu(menu, with: event, for: self)
+            }
+        }
+    }
+
     /// The link under the pointer, kept current by ghostty's
     /// MOUSE_OVER_LINK action (set from GhosttyRuntime). nil = no link there.
     var hoveredLinkURL: String?
@@ -539,7 +569,7 @@ final class GhosttySurfaceNSView: NSView {
         let copy = NSMenuItem(
             title: L10n.t(.menuCopy), action: #selector(copy(_:)), keyEquivalent: "")
         copy.target = self
-        copy.isEnabled = ghostty_surface_has_selection(surface)
+        copy.isEnabled = ghostty_surface_has_selection(surface) || tmuxSelectionForMenu
         menu.addItem(copy)
 
         let paste = NSMenuItem(
@@ -744,7 +774,7 @@ final class GhosttySurfaceNSView: NSView {
             case "v":
                 pendingValid = false   // can't track pasted text
                 if performBindingAction("paste_from_clipboard") { return true }
-            case "c": if performBindingAction("copy_to_clipboard") { return true }
+            case "c": if copySelection() { return true }
             case "a": if performBindingAction("select_all") { return true }
             default: break
             }
@@ -945,7 +975,27 @@ final class GhosttySurfaceNSView: NSView {
     // Standard clipboard responder selectors so the Edit menu items (Paste,
     // Copy, Select All) are enabled and routed to the surface too.
     @objc func paste(_ sender: Any?) { pendingValid = false; performBindingAction("paste_from_clipboard") }
-    @objc func copy(_ sender: Any?) { performBindingAction("copy_to_clipboard") }
+    @objc func copy(_ sender: Any?) { copySelection() }
+
+    /// Copy what is selected: libghostty's selection, or else, in a durable terminal,
+    /// tmux's — read off the main thread and put on the clipboard as plain text. True
+    /// when the key is answered here (a durable terminal always answers ⌘C, as the
+    /// Edit menu's Copy did before).
+    @discardableResult
+    private func copySelection() -> Bool {
+        if performBindingAction("copy_to_clipboard") { return true }
+        guard isDurableTerminal else { return false }
+        let id = sessionID
+        Task.detached {
+            guard let text = Durable.copySelection(in: id) else { return }
+            await MainActor.run {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+            }
+        }
+        return true
+    }
+
     @objc override func selectAll(_ sender: Any?) { performBindingAction("select_all") }
 
     private func sendKey(event: NSEvent, action: ghostty_input_action_e, texts: [String]) {
