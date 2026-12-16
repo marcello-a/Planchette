@@ -9,6 +9,8 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 ## [Unreleased]
 
 ### Added
+- **`todo.*` in the control API:** `planchette todo list|add|update|remove` reads and edits the
+  to-do board, so a script can keep it in step with another tracker.
 - **Support Planchette…** in the Help menu opens the project's Ko-fi page. Planchette stays free
   and open source; this is for anyone who wants to buy the developer a coffee.
 - **Live states for nine more coding agents:** Gemini CLI, Qwen Code, GitHub Copilot CLI, Grok,

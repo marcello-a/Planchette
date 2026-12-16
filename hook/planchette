@@ -13,6 +13,8 @@ one JSON request per connection, one JSON response back.
     planchette session read --id <uuid> --lines 80
     planchette notification list --unread-only
     planchette review list --include-team
+    planchette todo add --text "ship it" --lane running
+    planchette todo update --id <uuid> --lane done
 
 Only works inside a Planchette terminal: the socket path and the calling
 terminal's own id arrive as env vars ($PLANCHETTE_SOCKET, $PLANCHETTE_SESSION).
@@ -38,6 +40,8 @@ COMMANDS = {
     "notification": ["list"],
     # The read side of the Reviews panel: the PRs that wait for your review.
     "review": ["list"],
+    # The to-do board: read it, and keep it in step with another tracker.
+    "todo": ["list", "add", "update", "remove"],
 }
 
 
@@ -212,6 +216,10 @@ def main(argv):
         "--hide-sent", action="store_true", help="review list: leave out the reviews you sent")
     parser.add_argument(
         "--repo", help="review list: only this repository (owner/name)")
+    parser.add_argument(
+        "--lane", help="todo: queued, running, waiting or done (list: only that lane)")
+    parser.add_argument("--note", help="todo add/update: the card's note (empty clears it)")
+    parser.add_argument("--link", help="todo add/update: an http(s) link (empty clears it)")
     args = parser.parse_args(argv)
 
     if not args.group or not args.action:
@@ -263,6 +271,12 @@ def main(argv):
         payload["hide_sent"] = True
     if args.repo:
         payload["repo"] = args.repo
+    if args.lane:
+        payload["lane"] = args.lane
+    if args.note is not None:
+        payload["note"] = args.note
+    if args.link is not None:
+        payload["link"] = args.link
 
     # A wait blocks in the app, so the socket timeout must outlive it.
     wait_ms = args.timeout_ms or (120000 if args.action == "wait" else 10000)
