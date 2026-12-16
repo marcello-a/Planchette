@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/overview.png" width="900" alt="Planchette: projects in folders with their own colors — a project with one terminal is one row — a project's tabs named after what each session is about, and the notifications panel listing who needs you">
+  <img src="docs/images/hero.gif" width="900" alt="Six projects in one window. ios-app finishes and turns green, web-app asks for permission and turns blue, ⌘⇧K jumps to it, and the answer sends it back to work">
 </p>
 
 > **Three things set Planchette apart:** [everything stays](#everything-stays) — quit, update or
@@ -117,13 +117,17 @@ tmux installed the agent keeps working while Planchette is gone, and reopening r
 **live** session instead of resuming a conversation. Planchette offers them on the first launch,
 and once after each update until you have them.
 
+<p align="center">
+  <img src="docs/images/restore.gif" width="900" alt="An e2e run counts its specs in a durable terminal. ⌘Q closes Planchette; at the next launch the run is further on and everything is back">
+</p>
+
 ## The notepad
 
 **Prompts, ready to send.** Every terminal has a notepad at the right of its tab (⌘J), saved with the
 workspace. Write the next prompts while the agent works; send each one with a click.
 
 <p align="center">
-  <img src="hints/notepad.gif" width="640" alt="The notepad: three prompts written ahead, the return arrow sends one to the terminal, the down arrow adds the next as a draft">
+  <img src="docs/images/notepad.gif" width="900" alt="⌘J opens the notepad beside the terminal with two prompts; a third is typed while the agent works; when it is done, ⌘↩ sends the first one">
 </p>
 
 - **Two buttons per prompt.** The down arrow adds it to the terminal as a draft, the return arrow
@@ -181,7 +185,7 @@ checkout nobody works in; you decide per finding; nothing reaches GitHub before 
 ## See it work
 
 <p align="center">
-  <img src="docs/images/tour.gif" width="900" alt="A 20-second tour: a question arrives in another project, search finds it, Enter jumps there, and find highlights text in its terminal">
+  <img src="docs/images/quick-switch.gif" width="900" alt="⌘K opens the search over every project; typing rate finds the failing rate limiter terminal, and Enter jumps there">
 </p>
 
 <p align="center"><sub>Recorded from the app itself. A question arrives in another project; search

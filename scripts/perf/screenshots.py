@@ -19,10 +19,9 @@ Notes
   at launch: the terminals print their text from a startup command, the states are in the seed.
 - `update` shows the real dialog: the instance asks GitHub for the latest release and, being an
   unbundled build (version 0.0.0), is offered it. Offline there is no dialog and no picture.
-- The window gets a fixed size (1440 x 900) on the biggest display: the frame is written to the
-  wrapper's own preferences before every launch (`seed_window_frame`). Without that its size is
-  whatever the last run saved. The key names the SwiftUI window by its type; if a change to
-  `ContentView`'s modifiers renames it, the seed stops working and the default size comes back.
+- The window gets the golden ratio (width = 1.618 x height), as big as the sharpest display allows
+  (`golden_frame`), set through System Events once it is up (`size_window`): the SwiftUI window
+  does not take a frame written to the preferences before the launch.
 - Standard library only (AGENTS.md rule 1); `magick` is optional.
 """
 import json
@@ -130,19 +129,19 @@ PROJECTS = [
         ("Express checkout", "running", "works", "Add the express checkout button and cover it with a test", None, ["review"], 7),
         ("Flaky cart test", "error", "fails", "Make the cart test stop flaking", "npm test exited with 1 — 2 specs failed", ["blocked"], 2),
     ]),
-    ("storefront-api", "Storefront", "green", False, [
+    ("storefront-api", "Storefront", "none", False, [
         ("Rate limiter per key", "error", "fails", "Make the rate limiter respect the per-key window", "npm test exited with 1 — 2 specs failed", [], 2),
         ("API docs", "free", "quiet", "Update the API docs for rate limits", None, [], 240),
     ]),
-    ("design-system", "Storefront", "pink", False, [
+    ("design-system", "Storefront", "none", False, [
         ("Spacing tokens, new scale", "ready", "done", "Rename the spacing tokens to the new scale", None, [], 12),
         ("Release notes for 2.4", "ready", "done", "Write the release notes for 2.4", None, [], 31),
         ("Publish 2.0.0-rc.3", "waiting", "asks", "Publish the release candidate", "Publish @acme/design-system@2.0.0-rc.3 to the registry?", ["to test"], 4),
     ]),
-    ("infra", "Platform", "teal", False, [
+    ("infra", "Platform", "none", False, [
         ("Warm the CDN cache", "running", "works", "Warm the CDN cache after each deploy", None, [], 1),
     ]),
-    ("docs-site", "Platform", "orange", False, [
+    ("docs-site", "Platform", "none", False, [
         ("Docs site", "free", "quiet", "Fix the sidebar links", None, [], 180),
     ]),
 ]
@@ -150,8 +149,8 @@ PROJECTS = [
 # Most projects hold one terminal: each one is a single row (Settings → Project panel → Layout).
 SINGLE_PROJECTS = [
     PROJECTS[0],
-    (PROJECTS[1][0], "Storefront", "green", False, PROJECTS[1][4][:1]),
-    (PROJECTS[2][0], "Storefront", "pink", False, PROJECTS[2][4][2:3]),
+    (PROJECTS[1][0], "Storefront", "none", False, PROJECTS[1][4][:1]),
+    (PROJECTS[2][0], "Storefront", "none", False, PROJECTS[2][4][2:3]),
     ("checkout", "Storefront", "none", False, [
         ("Checkout tests", "ready", "done", "Cover the express checkout with an e2e test", None, ["review"], 18),
     ]),
@@ -390,6 +389,10 @@ def levels_state(root, level):
     return state, plan
 
 
+# ImageMagick has no font of its own to fall back on: name one macOS always has.
+CAPTION_FONT = "/System/Library/Fonts/SFNS.ttf"
+
+
 def build_levels(shots, out):
     """Crop the project panel of each level and set the three side by side, captioned."""
     magick = shutil.which("magick") or "/opt/homebrew/bin/magick"
@@ -398,7 +401,7 @@ def build_levels(shots, out):
         src, dst = os.path.join(shots, f"level-{level}.png"), os.path.join(shots, f"crop-{level}.png")
         # The project panel of a 1800 px wide picture: below the toolbar, above the bottom bar.
         subprocess.run([magick, src, "-crop", "512x960+0+108", "+repage", "-gravity", "North",
-                        "-background", "#1d1d1f", "-fill", "white", "-pointsize", "30", "-splice", "0x64",
+                        "-background", "#1d1d1f", "-fill", "white", "-font", CAPTION_FONT, "-pointsize", "30", "-splice", "0x64",
                         "-annotate", "+0+14", level.capitalize(), dst], check=True)
         parts.append(dst)
     subprocess.run([magick, parts[0], parts[1], parts[2], "-background", "#1d1d1f", "-splice", "16x0",
@@ -465,6 +468,51 @@ def seed_window_frame(width=1440, height=900):
     width, height = min(width, w), min(height, h)
     frame = f"{x + (w - width) // 2} {y + (h - height) // 2} {width} {height} {x} {y} {w} {h} "
     subprocess.run(["defaults", "write", BUNDLE_ID, FRAME_KEY, "-string", frame], capture_output=True)
+
+
+GOLDEN = (1 + 5 ** 0.5) / 2
+
+
+def golden_frame():
+    """The main window in the golden ratio (width = height x 1.618), as big as the visible frame of
+    the sharpest display allows (a Retina one: the recording is at its pixel scale), centred.
+    Returned as System Events wants it: x, y from the top left of the main display, width, height."""
+    screens = []
+    for line in subprocess.run([tool("screens")], capture_output=True, text=True).stdout.splitlines():
+        parts = line.split()
+        if len(parts) == 5:
+            screens.append(tuple(float(p) for p in parts))
+    main_height = float(subprocess.run(
+        ["osascript", "-l", "JavaScript", "-e",
+         "ObjC.import('AppKit'); $.NSScreen.screens.objectAtIndex(0).frame.size.height"],
+        capture_output=True, text=True).stdout.strip() or 0)
+    if not screens or not main_height:
+        return None
+    x, y, w, h, _scale = max(screens, key=lambda s: (s[4], s[2] * s[3]))
+    height = int(min(h - 2, (w - 8) / GOLDEN)) & ~1
+    width = int(height * GOLDEN) & ~1
+    left, bottom = x + (w - width) / 2, y + (h - height) / 2
+    return int(left), int(main_height - bottom - height), width, height
+
+
+def size_window(proc, pid):
+    """The main window to its golden frame, through System Events (a size written to the
+    preferences before the launch is not taken: the SwiftUI window restores its own)."""
+    frame = golden_frame()
+    if not frame:
+        return
+    x, y, w, h = frame
+    for _ in range(3):
+        subprocess.run(["osascript", "-e", f'tell application "System Events" to tell {proc} to '
+                        f'set position of window 1 to {{{x}, {y}}}', "-e",
+                        f'tell application "System Events" to tell {proc} to set size of window 1 to {{{w}, {h}}}'],
+                       capture_output=True)
+        time.sleep(0.8)
+        found = windows(pid)
+        main = max(found, key=lambda win: win["w"] * win["h"]) if found else None
+        if main and abs(main["w"] - w) <= 2 and abs(main["h"] - h) <= 2:
+            return
+    print(f"[shots] the window did not take {w}x{h}", flush=True)
 
 
 def forget_wrapper():
@@ -552,6 +600,33 @@ def capture(window_id, path):
     return os.path.exists(path)
 
 
+def capture_with_sheets(proc, window_id, path):
+    """The main window with what hangs on it: since macOS 27 a sheet is a window of its own, which
+    `screencapture -l` of the main window leaves out. So: the screen under the main window (the
+    instance is in front, so that is the window and its sheet), cut to the main window's own
+    shape (its rounded corners) from a capture of the main window alone."""
+    got = subprocess.run(["osascript", "-e", f'tell application "System Events" to tell {proc} to '
+                          'get {position, size} of window 1'], capture_output=True, text=True).stdout
+    numbers = [int(n) for n in re.findall(r"-?\d+", got)]
+    magick = shutil.which("magick") or "/opt/homebrew/bin/magick"
+    if len(numbers) != 4 or not os.path.exists(magick):
+        return capture(window_id, path)
+    x, y, w, h = numbers
+    shape, screen = path + ".shape.png", path + ".screen.png"
+    try:
+        if not capture(window_id, shape):
+            return False
+        subprocess.run(["screencapture", "-x", "-R", f"{x},{y},{w},{h}", screen], capture_output=True)
+        if not os.path.exists(screen):
+            return False
+        subprocess.run([magick, screen, "(", shape, "-alpha", "extract", ")", "-alpha", "off", "-compose", "CopyOpacity", "-composite", path], capture_output=True)
+        return os.path.exists(path)
+    finally:
+        for f in (shape, screen):
+            if os.path.exists(f):
+                os.unlink(f)
+
+
 def finish(path, scale):
     """Scale and strip a picture, when ImageMagick is there; the full-size one otherwise."""
     magick = shutil.which("magick") or ("/opt/homebrew/bin/magick" if os.path.exists("/opt/homebrew/bin/magick") else None)
@@ -562,7 +637,8 @@ def finish(path, scale):
 
 def run_scene(binary, name, out_dir, state=None, args=(), menu=None, wait=9.0, pick="main", scale=1800):
     """One instance, one picture. `menu` is (menu, item) to click through System Events once the
-    first frame is up; `pick` is which window to capture: main, other (a dialog) or title:<text>."""
+    first frame is up; `pick` is which window to capture: main, main+sheet (the main window with
+    a sheet on it), other (a dialog) or title:<text>."""
     root = tempfile.mkdtemp(prefix=f"plt-shots-{name}-")
     root = os.path.realpath(root)
     state_dir = os.path.join(root, "state")
@@ -597,6 +673,8 @@ def run_scene(binary, name, out_dir, state=None, args=(), menu=None, wait=9.0, p
         guard.stop()           # it would hand the focus back before the picture is taken
         subprocess.run(["osascript", "-e", f"tell application \"System Events\" to set frontmost of {proc} to true"],
                        capture_output=True)
+        time.sleep(0.5)
+        size_window(proc, app.pid)
         time.sleep(1.5)
         if menu:
             script = (f'tell application "System Events" to tell {proc} to click menu item "{menu[1]}" '
@@ -607,7 +685,7 @@ def run_scene(binary, name, out_dir, state=None, args=(), menu=None, wait=9.0, p
         if found:
             main = max(found, key=lambda w: w["w"] * w["h"])
             others = [w for w in found if w is not main and w["w"] > 200]
-            if pick == "main":
+            if pick in ("main", "main+sheet"):
                 chosen = main
             elif pick == "other":
                 chosen = max(others, key=lambda w: w["w"] * w["h"]) if others else None
@@ -615,7 +693,9 @@ def run_scene(binary, name, out_dir, state=None, args=(), menu=None, wait=9.0, p
                 chosen = next((w for w in found if w["name"] == pick.split(":", 1)[1]), None)
             if chosen:
                 path = os.path.join(out_dir, f"{name}.png")
-                if capture(chosen["id"], path):
+                took = (capture_with_sheets(proc, chosen["id"], path) if pick == "main+sheet"
+                        else capture(chosen["id"], path))
+                if took:
                     finish(path, scale if chosen is main else None)
                     result = path
         files.report(name)
@@ -648,7 +728,7 @@ SCENES = {
                                                  projects=SINGLE_PROJECTS), **BIG),
     "cluster": dict(state=lambda root: demo_state(root, selected="storefront", active=0, view="cluster"), **BIG),
     "search": dict(state=lambda root: demo_state(root, selected="storefront", active=0),
-                   menu=("Session", "Quick switcher"), **BIG),
+                   menu=("Terminal", "Quick switcher"), pick="main+sheet", **BIG),
     "welcome": dict(state=None),
     "settings": dict(state=lambda root: demo_state(root), args=("-settingsTab", "tabs"),
                      menu=("Planchette", "Settings…"), pick="title:Tabs"),
