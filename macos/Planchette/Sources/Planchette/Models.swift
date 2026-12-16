@@ -1171,6 +1171,7 @@ struct PersistedState: Codable {
     var devServerLinksEnabled = true
     /// When a card moves to `done` on its own (Settings): never by default.
     var todoAutoDone = TodoAutoDone.never
+    var todoistFilter = ""
     /// When idle Claude sessions are put to sleep (Settings): never by default.
     var claudeSleep = ClaudeSleep.off
     /// The Jira panel (Settings): off by default.
@@ -1208,6 +1209,7 @@ struct PersistedState: Codable {
         todosEnabled: Bool = false,
         devServerLinksEnabled: Bool = true,
         todoAutoDone: TodoAutoDone = .never,
+        todoistFilter: String = "",
         claudeSleep: ClaudeSleep = .off,
         jiraEnabled: Bool = false,
         jira: JiraLook = JiraLook()
@@ -1241,6 +1243,7 @@ struct PersistedState: Codable {
         self.todosEnabled = todosEnabled
         self.devServerLinksEnabled = devServerLinksEnabled
         self.todoAutoDone = todoAutoDone
+        self.todoistFilter = todoistFilter
         self.claudeSleep = claudeSleep
         self.jiraEnabled = jiraEnabled
         self.jira = jira
@@ -1291,6 +1294,7 @@ struct PersistedState: Codable {
         todosEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .todosEnabled)) ?? false
         devServerLinksEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .devServerLinksEnabled)) ?? true
         todoAutoDone = (try? c.decodeIfPresent(TodoAutoDone.self, forKey: .todoAutoDone)) ?? .never
+        todoistFilter = (try? c.decodeIfPresent(String.self, forKey: .todoistFilter)) ?? ""
         claudeSleep = (try? c.decodeIfPresent(ClaudeSleep.self, forKey: .claudeSleep)) ?? .off
         jiraEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .jiraEnabled)) ?? false
         jira = (try? c.decodeIfPresent(JiraLook.self, forKey: .jira)) ?? JiraLook()

@@ -179,6 +179,7 @@ struct SettingsView: View {
                     }
                     .help(L10n.t(.todoAutoDoneHelp))
                     .accessibilityLabel(L10n.t(.todoAutoDoneTitle))
+                    TodoistSettings()
                 }
                 Toggle(L10n.t(.jiraEnableTitle), isOn: $appState.jiraEnabled)
                     .help(L10n.t(.jiraHelp))

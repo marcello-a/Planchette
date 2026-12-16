@@ -43,8 +43,21 @@ final class AppState: ObservableObject {
                 }
             }
             finishMergedTodos()
+            updateTodoistPolling()
         }
     }
+    /// Settings → General → Panels: the Todoist filter whose tasks the board mirrors
+    /// (`TodoistSync`). Empty is no sync; the token is in the Keychain.
+    @Published var todoistFilter = "" {
+        didSet {
+            guard todoistFilter != oldValue else { return }
+            scheduleSave()
+            updateTodoistPolling()
+        }
+    }
+    @Published var todoistSyncing = false
+    var todoistFlight = SingleFlight()
+    var todoistTimer: Timer?
     /// Settings → General → Panels: the dev-server port chips. Off skips the listening-socket sweep and the
     /// scrollback search for announced URLs, which a machine full of non-HTTP listeners (port-forwards,
     /// agents' own sockets) pays every tick for nothing.
@@ -417,6 +430,7 @@ final class AppState: ObservableObject {
             todosEnabled = saved.todosEnabled
             devServerLinksEnabled = saved.devServerLinksEnabled
             todoAutoDone = saved.todoAutoDone
+            todoistFilter = saved.todoistFilter
             claudeSleep = saved.claudeSleep
             jiraEnabled = saved.jiraEnabled
             jira = saved.jira
@@ -437,6 +451,7 @@ final class AppState: ObservableObject {
         updateReviewPolling()
         // `jiraEnabled` was set above, where Swift runs no `didSet`.
         updateJiraPolling()
+        updateTodoistPolling()
     }
 
     // MARK: Attention housekeeping (dock badge + gentle escalation)
@@ -2518,12 +2533,15 @@ final class AppState: ObservableObject {
     }
 
     /// Every change to the board: published, saved — and a change that changes nothing is none.
-    func updateTodos(_ change: (inout TodoBoard) -> Void) {
+    /// `push: false` is a change that came from Todoist and must not go back to it.
+    func updateTodos(push: Bool = true, _ change: (inout TodoBoard) -> Void) {
         var board = todos
         change(&board)
         guard board != todos else { return }
+        let old = todos
         todos = board
         scheduleSave()
+        if push { pushTodoist(from: old, to: board) }
     }
 
     /// `TodoAutoDone.prMerged`: the cards whose PR was merged move to `done` (`finishMerged`).
@@ -3994,6 +4012,7 @@ final class AppState: ObservableObject {
             todosEnabled: todosEnabled,
             devServerLinksEnabled: devServerLinksEnabled,
             todoAutoDone: todoAutoDone,
+            todoistFilter: todoistFilter,
             claudeSleep: claudeSleep,
             jiraEnabled: jiraEnabled,
             jira: jira
@@ -4131,6 +4150,7 @@ final class AppState: ObservableObject {
         todosEnabled = state.todosEnabled
         devServerLinksEnabled = state.devServerLinksEnabled
         todoAutoDone = state.todoAutoDone
+        todoistFilter = state.todoistFilter
         claudeSleep = state.claudeSleep
         jiraEnabled = state.jiraEnabled
         jira = state.jira
@@ -4282,6 +4302,7 @@ final class AppState: ObservableObject {
         todosEnabled = previous?.todosEnabled ?? todosEnabled
         devServerLinksEnabled = previous?.devServerLinksEnabled ?? devServerLinksEnabled
         todoAutoDone = previous?.todoAutoDone ?? todoAutoDone
+        todoistFilter = previous?.todoistFilter ?? todoistFilter
         claudeSleep = previous?.claudeSleep ?? claudeSleep
         jiraEnabled = previous?.jiraEnabled ?? jiraEnabled
         jira = previous?.jira ?? jira

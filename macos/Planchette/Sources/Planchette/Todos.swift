@@ -62,6 +62,8 @@ struct TodoItem: Identifiable, Codable, Equatable {
     /// The PR of the card's terminal that was open while the card pointed at it — the only one
     /// of the terminal's PRs whose merge may finish the card (`finishMerged`).
     var watchedPR: String?
+    /// The Todoist task the card mirrors (`TodoistSync`).
+    var todoistID: String?
 
     init(id: UUID = UUID(), text: String, lane: TodoLane = .queued, createdAt: Date = Date()) {
         self.id = id
@@ -84,6 +86,7 @@ struct TodoItem: Identifiable, Codable, Equatable {
         doneAt = try c.decodeIfPresent(Date.self, forKey: .doneAt)
         autoDoneFor = try? c.decodeIfPresent(String.self, forKey: .autoDoneFor)
         watchedPR = try? c.decodeIfPresent(String.self, forKey: .watchedPR)
+        todoistID = try? c.decodeIfPresent(String.self, forKey: .todoistID)
     }
 }
 
