@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Entitlements of the Developer ID build (scripts/package.sh, step 3). The ad-hoc build
+  signs without them. Under the hardened runtime, sending Apple events needs this one:
+  the iTerm2 / Terminal migration reads their windows with AppleScript
+  (MigrationService.swift), next to NSAppleEventsUsageDescription in Info.plist.
+-->
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.automation.apple-events</key>
+    <true/>
+</dict>
+</plist>

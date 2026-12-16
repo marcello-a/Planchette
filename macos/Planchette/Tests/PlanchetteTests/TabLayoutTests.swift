@@ -17,9 +17,9 @@ final class TabNamingTests: XCTestCase {
 
     func testTheSummaryIsTheNameClaudeGaveTheConversation() {
         let name = TabNaming.name(
-            inputs(conversation: "NIE-2008 gallery wall menu", ai: "adds a menu", last: "ja, mach", ticket: "NIE-2008"),
+            inputs(conversation: "ABC-2008 gallery wall menu", ai: "adds a menu", last: "ja, mach", ticket: "ABC-2008"),
             source: .summary)
-        XCTAssertEqual(name, "NIE-2008 gallery wall menu")
+        XCTAssertEqual(name, "ABC-2008 gallery wall menu")
     }
 
     func testTheSummaryFallsBackToTheAISummaryThenToTheLastPrompt() {
@@ -42,8 +42,8 @@ final class TabNamingTests: XCTestCase {
     // The branch is not a source of the name any more: the ticket is asked for by one choice only.
     func testTheTicketNeverEntersAnyNameButTheClassicOne() {
         for source in [TabName.summary, .lastPrompt, .firstPrompt] {
-            let name = TabNaming.name(inputs(conversation: "Gallery menu", first: "Add a menu", last: "Fix it", ticket: "NIE-2008"), source: source)
-            XCTAssertFalse(name.contains("NIE-2008"), "\(source) named a tab after the branch")
+            let name = TabNaming.name(inputs(conversation: "Gallery menu", first: "Add a menu", last: "Fix it", ticket: "ABC-2008"), source: source)
+            XCTAssertFalse(name.contains("ABC-2008"), "\(source) named a tab after the branch")
         }
     }
 
@@ -62,9 +62,9 @@ final class TabNamingTests: XCTestCase {
     // MARK: The classic name
 
     func testTicketAndPromptIsWhatTabsAlwaysSaid() {
-        XCTAssertEqual(TabNaming.name(inputs(last: "Add the switch", ticket: "NIE-1902"), source: .ticketAndPrompt),
-                       "NIE-1902 · Add the switch")
-        XCTAssertEqual(TabNaming.name(inputs(ticket: "NIE-1902"), source: .ticketAndPrompt), "NIE-1902")
+        XCTAssertEqual(TabNaming.name(inputs(last: "Add the switch", ticket: "ABC-1902"), source: .ticketAndPrompt),
+                       "ABC-1902 · Add the switch")
+        XCTAssertEqual(TabNaming.name(inputs(ticket: "ABC-1902"), source: .ticketAndPrompt), "ABC-1902")
         XCTAssertEqual(TabNaming.name(inputs(last: "Add the switch"), source: .ticketAndPrompt), "Add the switch")
         XCTAssertEqual(TabNaming.name(inputs(), source: .ticketAndPrompt), "free")
     }
@@ -74,7 +74,7 @@ final class TabNamingTests: XCTestCase {
     func testAManualNameWinsOverEverythingAndIsNeverCut() {
         let long = String(repeating: "a long manual name ", count: 6)
         for source in TabName.allCases {
-            XCTAssertEqual(TabNaming.name(inputs(custom: long, conversation: "x", last: "y", ticket: "NIE-1"), source: source), long)
+            XCTAssertEqual(TabNaming.name(inputs(custom: long, conversation: "x", last: "y", ticket: "ABC-1"), source: source), long)
         }
     }
 

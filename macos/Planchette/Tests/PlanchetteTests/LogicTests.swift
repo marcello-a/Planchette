@@ -37,11 +37,11 @@ final class TitlesTests: XCTestCase {
             .appendingPathComponent("planchette-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(
             at: dir.appendingPathComponent(".git"), withIntermediateDirectories: true)
-        try "ref: refs/heads/marcello/feat/NIE-4213-cool-thing\n"
+        try "ref: refs/heads/marcello/feat/ABC-4213-cool-thing\n"
             .write(to: dir.appendingPathComponent(".git/HEAD"), atomically: true, encoding: .utf8)
         defer { try? FileManager.default.removeItem(at: dir) }
 
-        XCTAssertEqual(Titles.ticket(forDirectory: dir.path), "NIE-4213")
+        XCTAssertEqual(Titles.ticket(forDirectory: dir.path), "ABC-4213")
     }
 
     func testNoTicketForPlainBranch() throws {
@@ -62,7 +62,7 @@ final class TitlesTests: XCTestCase {
 final class ReleaseNotesTests: XCTestCase {
     private let body = """
     ### Added
-    - **Terminals name themselves.** A tab is now called `NIE-1902 · Add the
+    - **Terminals name themselves.** A tab is now called `ABC-1902 · Add the
       switch`: the ticket of its checkout plus the task you last sent it.
       - a nested detail that belongs to this entry
     - **A folder is a page, not just a box** — click it and the main area shows
@@ -99,7 +99,7 @@ final class ReleaseNotesTests: XCTestCase {
         let entries = ReleaseNotes.entries(from: body)
         XCTAssertEqual(
             entries[0].detail,
-            "A tab is now called NIE-1902 · Add the switch: the ticket of its checkout plus the task you last sent it.\n• a nested detail that belongs to this entry")
+            "A tab is now called ABC-1902 · Add the switch: the ticket of its checkout plus the task you last sent it.\n• a nested detail that belongs to this entry")
         XCTAssertEqual(entries[1].detail, "click it and the main area shows what is inside.")
     }
 
@@ -669,7 +669,7 @@ final class WorktreeTests: XCTestCase {
     // A branch name is not a path: slashes and spaces must not create nested
     // directories or break the shell.
     func testSlugFlattensBranchNames() {
-        XCTAssertEqual(Worktrees.slug(forBranch: "marcello/feat/NIE-123-x"), "marcello-feat-NIE-123-x")
+        XCTAssertEqual(Worktrees.slug(forBranch: "marcello/feat/ABC-123-x"), "marcello-feat-ABC-123-x")
         XCTAssertEqual(Worktrees.slug(forBranch: "fix bug"), "fix-bug")
         XCTAssertEqual(Worktrees.slug(forBranch: "release/1.2.0"), "release-1.2.0")
         XCTAssertEqual(Worktrees.slug(forBranch: "  spaced  "), "spaced")
@@ -689,8 +689,8 @@ final class WorktreeTests: XCTestCase {
     // The project name should read like the ticket you're working on.
     func testGroupNameUsesTheTicketWhenThereIsOne() {
         XCTAssertEqual(
-            Worktrees.groupName(repoName: "planchette", branch: "marcello/feat/NIE-123-drop"),
-            "planchette · NIE-123")
+            Worktrees.groupName(repoName: "planchette", branch: "marcello/feat/ABC-123-drop"),
+            "planchette · ABC-123")
         XCTAssertEqual(
             Worktrees.groupName(repoName: "planchette", branch: "spike"), "planchette · spike")
     }
@@ -1019,7 +1019,7 @@ final class ScreenDetectionTests: XCTestCase {
             ──────────────────────────────────────────────────
             ❯\u{00A0}
             ──────────────────────────────────────────────────
-              marcello/feat/NIE-2093-multibild-product-type ✗3  •  ▓▓░░░░░░░░ 17%  •  Opus 5
+              marcello/feat/ABC-2093-cart-product-type ✗3  •  ▓▓░░░░░░░░ 17%  •  Opus 5
               ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
             """,
             """
@@ -1030,7 +1030,7 @@ final class ScreenDetectionTests: XCTestCase {
             ──────────────────────────────────────────────────
             ❯ Press up to edit queued messages
             ──────────────────────────────────────────────────
-              marcello/feat/NIE-2102-multibild-nav-arrows ✗7  •  ▓▓▓▓▓▓░░░░ 58%  •  Sonnet 5.5
+              marcello/feat/ABC-2102-gallery-nav-arrows ✗7  •  ▓▓▓▓▓▓░░░░ 58%  •  Sonnet 5.5
               ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
             """,
         ]
@@ -1053,7 +1053,7 @@ final class ScreenDetectionTests: XCTestCase {
             ──────────────────────────────────────────────────
             ❯\u{00A0}
             ──────────────────────────────────────────────────
-              marcello/feat/NIE-2103-speed-mode-footer-bar ✓  •  Sonnet 5.5
+              marcello/feat/ABC-2103-speed-mode-footer-bar ✓  •  Sonnet 5.5
               ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
             """)
         XCTAssertEqual(detection?.ruleID, "claude_idle_footer")
@@ -1820,19 +1820,19 @@ final class DisplayTitleTests: XCTestCase {
 
     func testIdleShellPromptShowsFree() {
         L10n.current = .en
-        var s = session(osc: "marcello.alte@PCL2023110901:~/development/mp/x")
+        var s = session(osc: "jane.doe@laptop:~/development/work/x")
         s.state = .free
         XCTAssertEqual(s.displayTitle, "free")
     }
 
     func testDoneShowsFolderNotFree() {
-        var s = session(osc: "marcello.alte@host:~/x")
+        var s = session(osc: "jane.doe@host:~/x")
         s.state = .ready   // finished = result to review, not a free terminal
         XCTAssertEqual(s.displayTitle, "proj")
     }
 
     func testRunningWithoutTitleShowsFolderNotFree() {
-        var s = session(osc: "marcello.alte@host:~/x")
+        var s = session(osc: "jane.doe@host:~/x")
         s.state = .running
         XCTAssertEqual(s.displayTitle, "proj")   // not idle → folder, not "free"
     }
@@ -1843,7 +1843,7 @@ final class DisplayTitleTests: XCTestCase {
     }
 
     func testShellPromptDetection() {
-        XCTAssertTrue(Titles.looksLikeShellPrompt("marcello.alte@PCL2023110901:~/dev"))
+        XCTAssertTrue(Titles.looksLikeShellPrompt("jane.doe@laptop:~/dev"))
         XCTAssertTrue(Titles.looksLikeShellPrompt("user@host:/path"))
         XCTAssertFalse(Titles.looksLikeShellPrompt("npm run dev"))
         XCTAssertFalse(Titles.looksLikeShellPrompt("Implementiere neues Detail"))
@@ -1875,9 +1875,9 @@ final class DisplayTitleTests: XCTestCase {
     }
 
     func testAutoTitleCombinesWhatExists() {
-        XCTAssertEqual(Titles.autoTitle(ticket: "NIE-1902", work: "Add the switch"),
-                       "NIE-1902 · Add the switch")
-        XCTAssertEqual(Titles.autoTitle(ticket: "NIE-1902", work: nil), "NIE-1902")
+        XCTAssertEqual(Titles.autoTitle(ticket: "ABC-1902", work: "Add the switch"),
+                       "ABC-1902 · Add the switch")
+        XCTAssertEqual(Titles.autoTitle(ticket: "ABC-1902", work: nil), "ABC-1902")
         XCTAssertEqual(Titles.autoTitle(ticket: nil, work: "Add the switch"), "Add the switch")
         XCTAssertNil(Titles.autoTitle(ticket: nil, work: nil))
     }
@@ -1885,7 +1885,7 @@ final class DisplayTitleTests: XCTestCase {
     // The task is what I sent this terminal to do; the program's own title
     // changes under it constantly, so the task has to win.
     func testTaskOutranksTheReportedTitle() {
-        var s = session(osc: "✳ designer-library")
+        var s = session(osc: "✳ web-shop")
         s.currentTask = "Fix the flaky upload spec"
         XCTAssertEqual(s.displayTitle, "Fix the flaky upload spec")
     }
@@ -1904,9 +1904,9 @@ final class DisplayTitleTests: XCTestCase {
     // the lead-in is the same on every branch one person makes.
     func testBranchIsCutAtTheTicket() {
         XCTAssertEqual(
-            Titles.branchFromTicket("marcello/feat/NIE-1902-format-switch"),
-            "NIE-1902-format-switch")
-        XCTAssertEqual(Titles.branchFromTicket("NIE-1902"), "NIE-1902")
+            Titles.branchFromTicket("marcello/feat/ABC-1902-format-switch"),
+            "ABC-1902-format-switch")
+        XCTAssertEqual(Titles.branchFromTicket("ABC-1902"), "ABC-1902")
         // No ticket, no meaningful place to cut.
         XCTAssertEqual(Titles.branchFromTicket("main"), "main")
         XCTAssertEqual(Titles.branchFromTicket("feature/big-refactor"), "feature/big-refactor")
@@ -1926,15 +1926,15 @@ final class DisplayTitleTests: XCTestCase {
             .appendingPathComponent("rowname-\(UUID().uuidString)")
         try FileManager.default.createDirectory(
             at: repo.appendingPathComponent(".git"), withIntermediateDirectories: true)
-        try "ref: refs/heads/marcello/feat/NIE-1902-format-switch\n"
+        try "ref: refs/heads/marcello/feat/ABC-1902-format-switch\n"
             .write(to: repo.appendingPathComponent(".git/HEAD"), atomically: true, encoding: .utf8)
         defer { try? FileManager.default.removeItem(at: repo) }
 
         var inRepo = TerminalSession(groupID: UUID(), workingDirectory: repo.path)
         inRepo.currentTask = "Add the format switch"
-        XCTAssertEqual(inRepo.ticket, "NIE-1902")
-        XCTAssertEqual(inRepo.rowName(ticket: inRepo.ticket), "NIE-1902")
-        XCTAssertEqual(inRepo.rowName(ticket: Titles.ticket(inBranch: "marcello/feat/NIE-1902-x")), "NIE-1902",
+        XCTAssertEqual(inRepo.ticket, "ABC-1902")
+        XCTAssertEqual(inRepo.rowName(ticket: inRepo.ticket), "ABC-1902")
+        XCTAssertEqual(inRepo.rowName(ticket: Titles.ticket(inBranch: "marcello/feat/ABC-1902-x")), "ABC-1902",
                        "the ticket of the polled branch names it the same way")
         inRepo.customTitle = "watcher"
         XCTAssertEqual(inRepo.rowName(ticket: inRepo.ticket), "watcher", "a rename still wins")
@@ -1947,7 +1947,7 @@ final class DisplayTitleTests: XCTestCase {
             .appendingPathComponent("titles-\(UUID().uuidString)")
         try FileManager.default.createDirectory(
             at: repo.appendingPathComponent(".git"), withIntermediateDirectories: true)
-        try "ref: refs/heads/marcello/feat/NIE-1902-format-switch\n"
+        try "ref: refs/heads/marcello/feat/ABC-1902-format-switch\n"
             .write(to: repo.appendingPathComponent(".git/HEAD"), atomically: true, encoding: .utf8)
         defer { try? FileManager.default.removeItem(at: repo) }
 
@@ -1957,9 +1957,9 @@ final class DisplayTitleTests: XCTestCase {
         b.currentTask = "Fix the flaky upload spec"
         let c = TerminalSession(groupID: UUID(), workingDirectory: repo.path)
 
-        XCTAssertEqual(a.displayTitle, "NIE-1902 · Add the format switch to the…")
-        XCTAssertEqual(b.displayTitle, "NIE-1902 · Fix the flaky upload spec")
-        XCTAssertEqual(c.displayTitle, "NIE-1902", "no task yet: the ticket alone")
+        XCTAssertEqual(a.displayTitle, "ABC-1902 · Add the format switch to the…")
+        XCTAssertEqual(b.displayTitle, "ABC-1902 · Fix the flaky upload spec")
+        XCTAssertEqual(c.displayTitle, "ABC-1902", "no task yet: the ticket alone")
         XCTAssertNotEqual(a.displayTitle, b.displayTitle)
     }
 }
@@ -2052,8 +2052,8 @@ final class RestoreCommandTests: XCTestCase {
 final class ClaudeResumeTests: XCTestCase {
     func testEncodedProjectName() {
         XCTAssertEqual(
-            ClaudeResume.encodedProjectName("/Users/marcello.alte/development/mp/2nd-designer"),
-            "-Users-marcello-alte-development-mp-2nd-designer")
+            ClaudeResume.encodedProjectName("/Users/jane.doe/development/work/web-shop-2"),
+            "-Users-jane-doe-development-work-web-shop-2")
     }
 
     func testSessionIDFromTranscriptPath() {
@@ -2378,11 +2378,11 @@ final class ProjectFolderTests: XCTestCase {
         let a = UUID(), b = UUID(), c = UUID()
         var window = WindowModel()
         window.groupIDs = [a, b, c]
-        var folder = ProjectFolder(name: "myposter")
+        var folder = ProjectFolder(name: "acme")
         folder.groupIDs = [b]
         window.folders = [folder]
         XCTAssertEqual(window.looseGroupIDs, [a, c])
-        XCTAssertEqual(window.folder(of: b)?.name, "myposter")
+        XCTAssertEqual(window.folder(of: b)?.name, "acme")
         XCTAssertNil(window.folder(of: a))
     }
 
@@ -2608,8 +2608,8 @@ final class PresetTests: XCTestCase {
     }
 
     func testPresetRoundTrips() throws {
-        var project = PresetProject(name: "designer-library")
-        project.folderName = "myposter"
+        var project = PresetProject(name: "web-shop")
+        project.folderName = "acme"
         project.viewMode = .cluster
         project.clusterLayout = .row([.leaf(0), .leaf(1)])
         var terminal = PresetTerminal(workingDirectory: "/tmp/x")
@@ -2817,7 +2817,7 @@ final class IDEResolveTests: XCTestCase {
     private var installed: [IDE] { IDEs.known }
     private func ide(_ name: String) -> IDE { IDEs.known.first { $0.name == name }! }
 
-    // The bug this shipped with: every myposter checkout carries .idea, and the
+    // The bug this shipped with: every JetBrains checkout carries .idea, and the
     // button opened VS Code because it stood first in the list.
     func testProjectMarkerBeatsListOrder() {
         let target = IDEs.resolve(
@@ -2938,14 +2938,14 @@ final class DevServerURLTests: XCTestCase {
           VITE v8.1.0  ready in 4352 ms
 
           ➜  Local:   https://localhost:8082/
-          ➜  Local:   https://vite.myposter.de:8082/
-          ➜  Network: https://photo-frame-designer.myposter.de:8082/
+          ➜  Local:   https://app.example.test:8082/
+          ➜  Network: https://shop.example.test:8082/
         """
 
     func testPrefersTheNetworkAddress() {
         XCTAssertEqual(
             DevServerScanner.bestURL(forPort: 8082, in: viteBanner)?.absoluteString,
-            "https://photo-frame-designer.myposter.de:8082/")
+            "https://shop.example.test:8082/")
     }
 
     func testIgnoresOtherPorts() {
@@ -3199,7 +3199,7 @@ final class PullRequestTests: XCTestCase {
         XCTAssertFalse(PullRequests.isWorkBranch("main"))
         XCTAssertFalse(PullRequests.isWorkBranch("master"))
         XCTAssertFalse(PullRequests.isWorkBranch(""))
-        XCTAssertTrue(PullRequests.isWorkBranch("marcello/feat/NIE-1-x"))
+        XCTAssertTrue(PullRequests.isWorkBranch("marcello/feat/ABC-1-x"))
     }
 
     func testASwitchedBranchLosesItsPullRequest() {
@@ -3243,14 +3243,14 @@ final class PullRequestTests: XCTestCase {
         try FileManager.default.createDirectory(at: git, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: repo) }
         let head = git.appendingPathComponent("HEAD")
-        try "ref: refs/heads/feat/NIE-1-old\n".write(to: head, atomically: true, encoding: .utf8)
-        XCTAssertEqual(Titles.ticket(forDirectory: repo.path), "NIE-1")
-        try "ref: refs/heads/feat/NIE-2-new\n".write(to: head, atomically: true, encoding: .utf8)
+        try "ref: refs/heads/feat/ABC-1-old\n".write(to: head, atomically: true, encoding: .utf8)
+        XCTAssertEqual(Titles.ticket(forDirectory: repo.path), "ABC-1")
+        try "ref: refs/heads/feat/ABC-2-new\n".write(to: head, atomically: true, encoding: .utf8)
         // Within the cache's lifetime the old branch is still what it knows…
-        XCTAssertEqual(Titles.ticket(forDirectory: repo.path), "NIE-1")
+        XCTAssertEqual(Titles.ticket(forDirectory: repo.path), "ABC-1")
         // …until the branch poll says the branch changed.
         Titles.forgetBranches()
-        XCTAssertEqual(Titles.ticket(forDirectory: repo.path), "NIE-2")
+        XCTAssertEqual(Titles.ticket(forDirectory: repo.path), "ABC-2")
     }
 
     func testAFinishedTurnAsksGhAtMostOncePerGap() {

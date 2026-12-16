@@ -26,7 +26,7 @@ final class SearchRankingTests: XCTestCase {
     // MARK: Folding and words
 
     func testFoldingIsOneCharacterForOneCharacter() {
-        for text in ["Straße", "Café Crème", "ÄÖÜ", "NIE-2008", "日本語", "e\u{301}"] {
+        for text in ["Straße", "Café Crème", "ÄÖÜ", "ABC-2008", "日本語", "e\u{301}"] {
             XCTAssertEqual(SearchRanking.fold(text).count, Array(text).count, text)
         }
         XCTAssertEqual(String(SearchRanking.fold("Café")), "cafe")
@@ -48,7 +48,7 @@ final class SearchRankingTests: XCTestCase {
         XCTAssertEqual(words("room-view-2"), ["room", "view", "2"])
         XCTAssertEqual(words("roomView2"), ["room", "View", "2"])
         XCTAssertEqual(words("plt-probe-1/work"), ["plt", "probe", "1", "work"])
-        XCTAssertEqual(words("marcello/feat/NIE-2008-gallery"), ["marcello", "feat", "NIE", "2008", "gallery"])
+        XCTAssertEqual(words("marcello/feat/ABC-2008-gallery"), ["marcello", "feat", "ABC", "2008", "gallery"])
         XCTAssertEqual(words("  "), [])
     }
 
@@ -78,8 +78,8 @@ final class SearchRankingTests: XCTestCase {
 
     func testCamelCaseAndDigitsAreWords() {
         XCTAssertEqual(find("view", in: "roomViewScene")?.way, .whole)
-        XCTAssertEqual(find("2008", in: "NIE2008gallery")?.way, .whole)
-        XCTAssertEqual(find("nie", in: "NIE2008gallery")?.way, .whole)
+        XCTAssertEqual(find("2008", in: "ABC2008gallery")?.way, .whole)
+        XCTAssertEqual(find("abc", in: "ABC2008gallery")?.way, .whole)
     }
 
     // The old search joined every field into one line and accepted letters from
@@ -120,8 +120,8 @@ final class SearchRankingTests: XCTestCase {
     }
 
     func testWordsMayBeFoundInDifferentFields() {
-        let e = entry("api", project: "myposter", tags: ["review"])
-        XCTAssertEqual(titles("api review myposter", [e]), ["api"])
+        let e = entry("api", project: "acme", tags: ["review"])
+        XCTAssertEqual(titles("api review acme", [e]), ["api"])
     }
 
     func testAnEmptyQueryIsTheCalmOrder() {
@@ -165,8 +165,8 @@ final class SearchRankingTests: XCTestCase {
     }
 
     func testATicketInABranchIsFound() {
-        let e = entry("work", branch: "marcello/feat/NIE-2008-gallery-wall-menu")
-        XCTAssertEqual(titles("nie-2008", [e]), ["work"])
+        let e = entry("work", branch: "marcello/feat/ABC-2008-gallery-wall-menu")
+        XCTAssertEqual(titles("abc-2008", [e]), ["work"])
         XCTAssertEqual(titles("2008", [e]), ["work"])
         XCTAssertEqual(titles("gwm", [e]), ["work"])
     }

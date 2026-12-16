@@ -18,6 +18,14 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
   Cline) is read off its screen. After a restart, each agent's conversation comes back with its
   own resume command (`gemini --resume <id>`, `codex resume <id>`, …); Mistral Vibe gets its
   scrollback back, as a plain shell does.
+- **About Planchette names the open source it is built on.** The About window links the source
+  code and the third-party notices; the licenses of libghostty and of the libraries, fonts and
+  themes it ships also come inside the app (`THIRD_PARTY_NOTICES.md`).
+- **A project site:** [marcello-a.github.io/Planchette](https://marcello-a.github.io/Planchette/),
+  and an install with Homebrew: `brew install --cask marcello-a/tap/planchette`.
+
+### Changed
+- The examples in Settings → Tabs and in the help use a neutral ticket key (`ABC-1902`).
 
 ### Fixed
 - **A Cursor CLI or Grok terminal is no longer taken for Claude Code.** Both run Planchette's
@@ -1028,7 +1036,7 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 - **A dev-server chip is the port, and it opens the real address.** The port
   comes from the OS, but the scheme and host only exist in what the server
   printed, so Planchette reads them off the terminal — the network address
-  first. Vite on `https://photo-frame-designer.myposter.de:8082` is now what a
+  first. Vite on `https://shop.example.test:8082` is now what a
   click gets, instead of a dead `http://localhost:8082`. The full URL and the
   serving process stay one hover away.
 
@@ -1231,7 +1239,7 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
   instead of per project, which costs no extra subprocesses.
 - **A notification row leads with the prompt and names its checkout by the
   branch.** The title is the branch from its ticket on
-  (`marcello/feat/NIE-1902-format-switch` → `NIE-1902-format-switch`) — the same
+  (`marcello/feat/ABC-1902-format-switch` → `ABC-1902-format-switch`) — the same
   lead-in on every branch one person makes is dropped. The middle line was the
   agent's own message ("Claude is waiting for your input"), which said what the
   state badge already says; it is the prompt now, up to two lines, ending before
@@ -1394,7 +1402,7 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
   the rest: a modal that asks whether to restart is the wrong place to read
   twelve paragraphs. The notes come from the release body, which `release.sh` now
   fills from this file, so "what's new" has one source and cannot drift from it.
-- **Terminals name themselves.** A tab is now called `NIE-1902 · Add the format
+- **Terminals name themselves.** A tab is now called `ABC-1902 · Add the format
   switch`: the ticket of its checkout plus the task you last sent it, condensed
   to a sidebar-width label that cuts at a word boundary. Two terminals in one
   worktree used to show the identical branch ticket and nothing else; the half
@@ -1444,7 +1452,7 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 
 ### Added
 - **Projects can live in named folders.** A folder is a collapsible, colorable box
-  over the projects in one window's sidebar ("myposter", "side"), and it carries
+  over the projects in one window's sidebar ("acme", "side"), and it carries
   the attention counts of everything inside it — so a closed folder still tells
   you whether something in there needs you. A project moves with *Move to folder*
   in its context menu and can be reordered inside its folder; projects in no

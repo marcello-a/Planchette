@@ -24,19 +24,19 @@ struct SidebarDetailExample: View {
     private var sample: some View {
         switch detail {
         case .path:
-            Text("mp/designer-library")
+            Text("work/web-shop")
                 .font(.caption2).foregroundStyle(.secondary)
         case .branch:
             // Shortened the way the sidebar will shorten it: the example is
             // what the choice above it does, not a picture of one setting.
-            BranchText(branch: "marcello/feat/NIE-2008-gallery-wall-menu",
+            BranchText(branch: "marcello/feat/ABC-2008-gallery-wall-menu",
                        trim: appState.sidebarDetails.branchTrim)
                 .frame(maxWidth: 190, alignment: .leading)
         case .trunkBranch:
             // Both kinds side by side: the trunk is what this switch adds.
             HStack(spacing: 8) {
                 BranchText(branch: "main", trim: appState.sidebarDetails.branchTrim)
-                BranchText(branch: "feat/NIE-2008-gallery", trim: appState.sidebarDetails.branchTrim)
+                BranchText(branch: "feat/ABC-2008-gallery", trim: appState.sidebarDetails.branchTrim)
             }
         case .pullRequest:
             HStack(spacing: 4) {
@@ -91,7 +91,7 @@ struct SidebarDetailExample: View {
         switch source {
         case .firstPrompt: "Add a gallery wall to the designer"
         case .lastPrompt: "Fix preview proportions for the reland"
-        case .agentTitle: "NIE-2008 gallery wall menu"
+        case .agentTitle: "ABC-2008 gallery wall menu"
         }
     }
 

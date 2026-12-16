@@ -1,149 +1,145 @@
-# Notifications 2.0 — Konzept
+# Notifications 2.0 — concept
 
-**Ziel:** Ein Blick genügt, um drei Fragen zu beantworten:
+> **Design history.** The plan behind the notifications panel, the menu bar status and the
+> done/free split (written at v0.2.6). The [README](../README.md) describes what ships today.
 
-1. **Wer arbeitet — und woran?**
-2. **Wer braucht meine Eingabe — und welche?**
-3. **Wer ist frei?**
+**Goal:** one look is enough to answer three questions:
 
-Heute beantwortet die App zuverlässig *„in welchem Zustand ist jede Session"*
-(Farben, Panel, Badges). Was fehlt, ist das **„woran"** und das **sofortige
-Sehen ohne Suchen** — auch wenn das Fenster gerade nicht vorn ist.
+1. **Who is working — and on what?**
+2. **Who needs my input — and which?**
+3. **Who is free?**
 
-## Ist-Zustand (v0.2.6+)
+Today the app reliably answers *"what state is every session in"* (colors, panel, badges). What is
+missing is the **"on what"** and **seeing at once without searching** — even when the window is
+not in front.
 
-| Baustein | Status |
+## Current state (v0.2.6+)
+
+| Building block | Status |
 |---|---|
-| Zustandsmodell ready/running/waiting/error, hook-getrieben | ✅ |
-| Notifications-Panel spiegelt Projekte & Tabs, Klick springt | ✅ |
-| Badges (Sidebar + Panel) aus einer Farbquelle (`AttentionState.tint`) | ✅ |
-| Wartezeit („seit 12 min"), „Nur aktive"-Filter | ✅ |
-| Desktop-Notifications (nur Favoriten), peon-ping-Sounds, Klick fokussiert | ✅ |
-| ⌘⇧K „nächste wartende Session", Quick Switcher, Tags | ✅ |
-| **Woran arbeitet eine running-Session?** | ❌ nur mit KI-Assist (verzögert) |
-| **Was genau fragt eine waiting-Session?** | ⚠️ `lastMessage`, 2 Zeilen gekürzt |
-| **Sichtbarkeit ohne App-Fenster (Menüleiste/Dock)** | ❌ (war im V1-Konzept geplant) |
-| **frei vs. fertig** (Terminal leer vs. Ergebnis liegt bereit) | ❌ beides „ready" |
+| State model ready/running/waiting/error, driven by hooks | ✅ |
+| Notifications panel mirrors projects & tabs, a click jumps | ✅ |
+| Badges (sidebar + panel) from one color source (`AttentionState.tint`) | ✅ |
+| Waiting time ("for 12 min"), "Only active" filter | ✅ |
+| Desktop notifications (favorites only), peon-ping sounds, a click focuses | ✅ |
+| ⌘⇧K "next waiting session", quick switcher, tags | ✅ |
+| **What is a running session working on?** | ❌ only with AI assist (delayed) |
+| **What exactly does a waiting session ask?** | ⚠️ `lastMessage`, cut to 2 lines |
+| **Visible without the app window (menu bar/Dock)** | ❌ (was planned in the V1 concept) |
+| **free vs. done** (terminal empty vs. a result is ready) | ❌ both are "ready" |
 
-## Leitidee
+## Guiding idea
 
-> **Jede Zeile im Panel ist ein Satz:** `<wer> <macht was> <seit wann>` —
-> und die dringendste Information ist nie weiter als einen Blick entfernt:
-> Menüleiste → Panel-Triage → Zeile → Hover fürs Detail → Klick zum Handeln.
+> **Every row in the panel is a sentence:** `<who> <does what> <since when>` —
+> and the most urgent information is never more than a look away:
+> menu bar → panel triage → row → hover for the detail → click to act.
 
-Alles bleibt **deterministisch und lokal** (Hooks + OSC, kein Output-Parsing,
-kein zusätzlicher LLM-Call). KI-Assist verfeinert optional, ist aber nie
-Voraussetzung.
+Everything stays **deterministic and local** (hooks + OSC, no output parsing, no extra LLM call).
+AI assist optionally refines, but is never a precondition.
 
-## Bausteine
+## Building blocks
 
-### 1. „Woran?" — Task-Zeile aus dem Prompt (der größte Hebel)
+### 1. "On what?" — a task line from the prompt (the biggest lever)
 
-Der `UserPromptSubmit`-Hook liefert **den Prompt-Text selbst** — wir werfen
-ihn heute weg. Stattdessen: als `currentTask` an der Session speichern
-(erste Zeile, ~100 Zeichen, persistiert).
+The `UserPromptSubmit` hook delivers **the prompt text itself** — today we throw it away. Instead:
+store it as `currentTask` on the session (first line, ~100 characters, persisted).
 
-- **running:** `⚙ „fix restore for multiple tabs" — seit 3 min`
-- **waiting:** Frage *plus* Task: man weiß sofort, *worum es bei der Frage geht*
-- **done:** „fertig: ‚fix restore …'" — was liegt zur Abnahme bereit?
+- **running:** `⚙ "fix restore for multiple tabs" — for 3 min`
+- **waiting:** the question *plus* the task: you know at once *what the question is about*
+- **done:** "done: 'fix restore …'" — what is ready for acceptance?
 
-Kein LLM, keine Latenz, exakt das, was ich dem Agenten aufgetragen habe.
-KI-Assist (Stufe 2) darf die Zeile später durch seine Zusammenfassung
-ersetzen — `currentTask` ist der sofortige, immer verfügbare Fallback.
+No LLM, no latency, exactly what I told the agent. AI assist (level 2) may later replace the line
+with its summary — `currentTask` is the immediate, always available fallback.
 
-### 2. Triage-Kopf im Notifications-Panel
+### 2. A triage head in the notifications panel
 
-Der Projekt-Spiegel (seit v0.2.6) beantwortet „wo ist was" — aber „was
-braucht mich JETZT" soll man nicht zusammensuchen. Oben ins Panel kommt ein
-kompakter **Triage-Block**, nur sichtbar wenn nicht leer:
+The project mirror (since v0.2.6) answers "where is what" — but "what needs me NOW" should not have
+to be collected. A compact **triage block** goes at the top of the panel, visible only when it is
+not empty:
 
 ```
-┌─ Notifications ────────────── □ Nur aktive ─┐
-│ ▌BRAUCHT DICH (2)                           │
-│ ▌🔴 NIE-4802 · Tests failed: 3 of 57 · 1h10 │
-│ ▌🔵 NIE-4711 · Permission: npm run build? 12m│
+┌─ Notifications ───────────── □ Only active ─┐
+│ ▌NEEDS YOU (2)                              │
+│ ▌🔴 ABC-4802 · Tests failed: 3 of 57 · 1h10 │
+│ ▌🔵 ABC-4711 · Permission: npm run build? 12m│
 │─────────────────────────────────────────────│
-│ ● product-text-generator ★              [1] │
-│   🔵 NIE-4711  „update prompts for …"       │
+│ ● api-server ★                          [1] │
+│   🔵 ABC-4711  "update prompts for …"       │
 │      Permission to run `npm run build`?     │
-│   🟣 refactor  „migrate to batch api"   3m  │
+│   🟣 refactor  "migrate to batch api"   3m  │
 │   🟢 free                                   │
-│ ● datadog-error-hunter                  [1] │
+│ ● web-app                               [1] │
 │   …                                         │
 └─────────────────────────────────────────────┘
 ```
 
-Sortierung im Triage-Block: error vor waiting, Favoriten zuerst, längste
-Wartezeit oben (= bestehende `attentionQueue`). Klick springt, wie überall.
-Der Spiegel darunter bleibt unverändert in Tab-Reihenfolge.
+Sorting in the triage block: error before waiting, favorites first, longest wait on top (= the
+existing `attentionQueue`). A click jumps, as everywhere. The mirror below stays unchanged in tab
+order.
 
-### 3. Menüleisten-Status (sehen, ohne die App zu sehen)
+### 3. Menu bar status (see without seeing the app)
 
-`NSStatusItem`, immer da (war als „Menüleisten-Badge" schon im V1-Konzept):
+An `NSStatusItem`, always there (already planned as the "menu bar badge" in the V1 concept):
 
-- **Icon + Zählern**, eingefärbt aus `AttentionState.tint`:
-  ruhig `🞅` · aktiv `🟣3` · will was `🔵2` · Fehler `🔴1`
-- **Dropdown = Mini-Triage:** die „Braucht dich"-Liste; Klick aktiviert die
-  App und springt zur Session (nutzt `focusSession`, existiert bereits).
-- Dock-Badge zeigt dieselbe Zahl (`NSApp.dockTile.badgeLabel`).
+- **Icon + counters**, colored from `AttentionState.tint`:
+  calm `🞅` · active `🟣3` · wants something `🔵2` · error `🔴1`
+- **Dropdown = mini triage:** the "Needs you" list; a click activates the app and jumps to the
+  session (uses `focusSession`, which exists already).
+- The Dock badge shows the same number (`NSApp.dockTile.badgeLabel`).
 
-### 4. Hover = ganze Frage
+### 4. Hover = the whole question
 
-`lastMessage` ist auf 2 Zeilen gekürzt. Beim Hover über eine Panel-Zeile:
-Popover mit **voller Frage/Fehlermeldung** + `currentTask` + Pfad — die
-Entscheidung „kurz antworten oder erst Kontext ansehen?" fällt ohne Klick.
+`lastMessage` is cut to 2 lines. On hover over a panel row: a popover with the **full question /
+error message** + `currentTask` + path — the decision "answer quickly or look at the context
+first?" is made without a click.
 
-### 5. „frei" vs. „fertig" (ready wird präziser)
+### 5. "free" vs. "done" (ready gets more precise)
 
-„Grün" heißt heute zweierlei. Die Antwort auf Frage 3 („wer ist frei?")
-braucht die Unterscheidung:
+"Green" means two things today. The answer to question 3 ("who is free?") needs the distinction:
 
-| Zustand | Bedeutung | Signal | Darstellung |
+| State | Meaning | Signal | Look |
 |---|---|---|---|
-| **done** | Turn beendet, Ergebnis wartet auf Abnahme | `Stop`-Hook | 🟢 gefüllt, „fertig: <task>" |
-| **free** | Prompt leer, nichts zu reviewen | `SessionEnd`, `SessionStart` einer frischen Unterhaltung (`startup`/`clear`/`resume`) / OSC 133 ohne aktiven Claude | ⚪ hohl/grau, „frei" |
+| **done** | Turn ended, a result waits for acceptance | `Stop` hook | 🟢 filled, "done: <task>" |
+| **free** | Prompt empty, nothing to review | `SessionEnd`, `SessionStart` of a fresh conversation (`startup`/`clear`/`resume`) / OSC 133 without an active Claude | ⚪ hollow/grey, "free" |
 
-`/clear` sendet `SessionEnd(clear)` **und** `SessionStart(clear)` — beide führen
-auf „frei", damit ein verlorenes Event den Zustand nicht hängen lässt. Nur
-`SessionStart(compact)` und `SessionStart(fork)` ändern nichts: sie passieren
-mitten im Turn, `running`/`waiting` muss sie überleben.
+`/clear` sends `SessionEnd(clear)` **and** `SessionStart(clear)` — both lead to "free", so a lost
+event cannot leave the state hanging. Only `SessionStart(compact)` and `SessionStart(fork)` change
+nothing: they happen in the middle of a turn, and `running`/`waiting` must survive them.
 
-`done → free` beim nächsten `UserPromptSubmit` oder manuell („als frei
-markieren", existiert). Kein neuer Persistenz-Bruch: `AttentionState` bekommt
-einen Fall dazu, Decoder-Fallback wie beim v0.1-Migrationspfad.
+`done → free` on the next `UserPromptSubmit`, or by hand ("mark as free", exists). No new
+persistence break: `AttentionState` gets one more case, with a decoder fallback as for the v0.1
+migration path.
 
-### 6. Sanfte Eskalation statt Dauerfeuer
+### 6. Gentle escalation instead of constant fire
 
-Warten soll auffallen, ohne zu nerven:
+Waiting should stand out without being annoying:
 
-- waiting/error **> 10 min** (konfigurierbar): Panel-Badge pulsiert einmal,
-  Menüleisten-Zähler wird fett; Favoriten bekommen genau **eine**
-  Erinnerungs-Notification („wartet seit 15 min").
-- Nicht-Favoriten eskalieren nie laut — sie sammeln sich sichtbar im
-  Triage-Block und Menüleisten-Zähler.
+- waiting/error **> 10 min** (configurable): the panel badge pulses once, the menu bar counter
+  turns bold; favorites get exactly **one** reminder notification ("waiting for 15 min").
+- Non-favorites never escalate loudly — they collect visibly in the triage block and the menu bar
+  counter.
 
-## Nicht-Ziele
+## Non-goals
 
-- **Kein Output-Parsing** des Terminals (bleibt Grundsatz).
-- **Keine zusätzlichen LLM-Calls** für die Kernfunktion; KI-Assist bleibt
-  optionale Verfeinerung.
-- **Nie automatisch antworten** (kein Auto-Approve von Permissions).
+- **No output parsing** of the terminal (stays a principle).
+- **No extra LLM calls** for the core function; AI assist stays an optional refinement.
+- **Never answer automatically** (no auto-approval of permissions).
 
-## Phasen
+## Phases
 
-| Phase | Inhalt | Aufwand |
+| Phase | Content | Effort |
 |---|---|---|
-| **1 — Sofort sehen** | `currentTask` aus `UserPromptSubmit` + Anzeige in Panel/Tab-Tooltip; Triage-Block im Panel; Hover-Popover | ~1 Tag |
-| **2 — Ohne Fenster sehen** | Menüleisten-Status + Dropdown-Triage; Dock-Badge | ~1 Tag |
-| **3 — Präziser & ruhiger** | done/free-Split; Eskalation; Panel-Feinschliff (z. B. „frei"-Sektion einklappbar) | ~1–2 Tage |
+| **1 — See at once** | `currentTask` from `UserPromptSubmit` + display in the panel/tab tooltip; triage block in the panel; hover popover | ~1 day |
+| **2 — See without a window** | Menu bar status + dropdown triage; Dock badge | ~1 day |
+| **3 — More precise & calmer** | done/free split; escalation; panel polish (e.g. a collapsible "free" section) | ~1–2 days |
 
-Jede Phase ist einzeln shipbar; Phase 1 löst den größten Schmerz
-(„woran arbeitet der gerade?") ohne UI-Umbau.
+Each phase can ship on its own; phase 1 solves the biggest pain ("what is it working on right
+now?") without a UI rebuild.
 
-## Offene Fragen
+## Open questions
 
-1. Triage-Block: fest oben (Vorschlag) oder umschaltbar „Struktur ↔ Triage"?
-2. done/free: reichen zwei Grüntöne/gefüllt-hohl — oder eigene Farbe für done?
-3. Eskalationsschwelle: global 10 min oder pro Projekt (Favorit = kürzer)?
-4. Menüleiste: nur Zähler oder auch Mini-Titel der dringendsten Session
-   („NIE-4802 ⏳15m")?
+1. Triage block: fixed on top (proposal) or a switch "structure ↔ triage"?
+2. done/free: are two greens / filled-hollow enough — or a color of its own for done?
+3. Escalation threshold: 10 min globally or per project (favorite = shorter)?
+4. Menu bar: only counters, or also a mini title of the most urgent session
+   ("ABC-4802 ⏳15m")?
