@@ -55,6 +55,7 @@ PLANCHETTE_DEST=~/Applications sh install.sh  # install elsewhere
 Or with [Homebrew](https://github.com/marcello-a/homebrew-tap):
 
 ```sh
+brew trust --cask marcello-a/tap/planchette   # Homebrew loads third-party casks only when trusted
 brew install --cask marcello-a/tap/planchette
 ```
 
