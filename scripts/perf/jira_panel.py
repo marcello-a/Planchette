@@ -31,13 +31,13 @@ PAD_HANDLE = "Drag to change the width of the notepad"
 TICKETS = [
     # key, type, priority, summary, status, category, assignee, days in the status
     ("SHOP-1234", "Bug", "High", "Checkout button jumps on iOS 18 when the keyboard opens",
-     "In Progress", "indeterminate", "Tim Weber", 2),
+     "In Progress", "indeterminate", "Sam Rivera", 2),
     ("SHOP-1198", "Story", "Medium", "Discount codes: validate before the payment step",
-     "In Review", "indeterminate", "Tim Weber", 5),
+     "In Review", "indeterminate", "Sam Rivera", 5),
     ("SHOP-1170", "Task", "Low", "Newsletter opt-in on the order confirmation",
      "To Do", "new", None, 12),
     ("SHOP-1102", "Bug", "Highest", "Poster preview renders the frame twice",
-     "To Do", "new", "Tim Weber", 1),
+     "To Do", "new", "Sam Rivera", 1),
 ]
 
 

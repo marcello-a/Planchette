@@ -189,7 +189,7 @@ changes a state the hooks set.*
 **Step 4 — worktrees (2–3 days).**
 Create/open a worktree as a group, branch-derived labels, nest under the parent repo,
 guarded removal.
-*Exit: "new worktree for `marcello/feat/NIE-123-x`" produces a running terminal in a new
+*Exit: "new worktree for `marcello/feat/ABC-123-x`" produces a running terminal in a new
 checkout, titled from the branch, grouped under its repo, and closing the group offers to
 remove the worktree.*
 

@@ -22,8 +22,20 @@ DIST="$ROOT/dist"
 APP="$DIST/Planchette.app"
 BUNDLE_ID="build.planchette.app"
 # "-" signs ad-hoc. A Developer ID identity here signs the app and the hook helper
-# alike, with the hardened runtime and a timestamp (step 3).
-SIGN_IDENTITY="-"
+# alike, with the hardened runtime and a timestamp (step 3). Set it from outside:
+#   PLANCHETTE_SIGN_IDENTITY="Developer ID Application: Name (TEAMID)" sh scripts/package.sh
+SIGN_IDENTITY="${PLANCHETTE_SIGN_IDENTITY:--}"
+ENTITLEMENTS="$ROOT/macos/Planchette/Planchette.entitlements"
+# Notarizing (step 3b) needs a Developer ID identity and one of two credentials for
+# notarytool: a keychain profile (`xcrun notarytool store-credentials`), or an App
+# Store Connect API key — what CI uses (.github/workflows/release.yml):
+#   PLANCHETTE_NOTARY_PROFILE=<profile name>
+#   PLANCHETTE_NOTARY_KEY=<path to AuthKey_XXXX.p8> PLANCHETTE_NOTARY_KEY_ID=<key id> PLANCHETTE_NOTARY_ISSUER=<issuer uuid>
+# With neither set, the build is signed but not notarized, as before.
+NOTARY_PROFILE="${PLANCHETTE_NOTARY_PROFILE:-}"
+NOTARY_KEY="${PLANCHETTE_NOTARY_KEY:-}"
+NOTARY_KEY_ID="${PLANCHETTE_NOTARY_KEY_ID:-}"
+NOTARY_ISSUER="${PLANCHETTE_NOTARY_ISSUER:-}"
 
 VERSION="${1:-}"
 if [ -z "$VERSION" ]; then
@@ -76,6 +88,24 @@ cp -R "$ROOT/skills/review-pr" "$APP/Contents/Resources/skills/review-pr"
 find "$APP/Contents/Resources/skills" -name __pycache__ -prune -exec rm -rf {} +
 # The pictures of the feature hints (hints/<name>.gif).
 [ -d "$ROOT/hints" ] && cp -R "$ROOT/hints" "$APP/Contents/Resources/hints"
+# The licenses: Planchette's own, and those of libghostty and what it links and bundles
+# (scripts/third-party-notices.sh). Credits.html is what the standard About panel shows
+# under the version; it points at the notices in the bundle and on GitHub.
+cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
+cp "$ROOT/THIRD_PARTY_NOTICES.md" "$APP/Contents/Resources/THIRD_PARTY_NOTICES.md"
+cat > "$APP/Contents/Resources/Credits.html" <<'CREDITS'
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+body { font: 11px -apple-system, sans-serif; text-align: center; color: #888; }
+a { color: inherit; }
+</style></head><body>
+<p>Free and open source under the MIT license.<br>
+Built on <a href="https://ghostty.org">Ghostty</a> (libghostty) and other open source software.</p>
+<p><a href="https://github.com/marcello-a/Planchette">Source code</a> ·
+<a href="https://github.com/marcello-a/Planchette/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></p>
+<p>The licenses also ship inside the app:<br>Planchette.app/Contents/Resources/THIRD_PARTY_NOTICES.md</p>
+</body></html>
+CREDITS
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -101,11 +131,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 # 3. Codesign. Ad-hoc (SIGN_IDENTITY="-") so Gatekeeper lets it run locally. For
-#    distribution to others, set SIGN_IDENTITY to a Developer ID identity; notarizing
-#    the result (`xcrun notarytool submit`, then `xcrun stapler staple`) is still a
-#    step of its own. Not tried with a real identity yet: under the hardened runtime
-#    the iTerm2 / Terminal migration (AppleScript) also needs the
-#    com.apple.security.automation.apple-events entitlement.
+#    distribution to others, set PLANCHETTE_SIGN_IDENTITY to a Developer ID identity;
+#    step 3b then notarizes the result when notary credentials are set. Not tried
+#    with a real identity yet — the first notarized release is the test.
 # Signing must succeed: Apple Silicon SIGKILLs an unsigned arm64 binary at exec, so a
 # build that skipped signing would ship an app that cannot launch. Fail the build
 # rather than publish it.
@@ -124,9 +152,15 @@ PLIST
 # No --deep: it would stamp the app's requirement on the nested hook helper too. The
 # helper is signed first, on its own and with its own identifier; the app's signature
 # then seals it as nested code.
-sign() {   # sign <path> <identifier>
+#
+# Under the hardened runtime, the iTerm2 / Terminal migration (AppleScript) needs the
+# apple-events entitlement (macos/Planchette/Planchette.entitlements); only the app
+# gets it, the hook helper needs none.
+sign() {   # sign <path> <identifier> [entitlements]
     if [ "$SIGN_IDENTITY" = "-" ]; then
         codesign --force --sign - -i "$2" -r="designated => identifier \"$2\"" "$1"
+    elif [ -n "${3:-}" ]; then
+        codesign --force --sign "$SIGN_IDENTITY" --options runtime --timestamp -i "$2" --entitlements "$3" "$1"
     else
         codesign --force --sign "$SIGN_IDENTITY" --options runtime --timestamp -i "$2" "$1"
     fi
@@ -136,7 +170,7 @@ sign "$HELPER" "$BUNDLE_ID.hook" || {
     echo "codesign of the hook helper failed — refusing to package an unsigned bundle" >&2
     exit 1
 }
-sign "$APP" "$BUNDLE_ID" || {
+sign "$APP" "$BUNDLE_ID" "$ENTITLEMENTS" || {
     echo "codesign failed — refusing to package an unsigned bundle" >&2
     exit 1
 }
@@ -158,6 +192,42 @@ env -i "$HELPER" claude < /dev/null || {
 
 echo "→ built $APP"
 
+# 3b. Notarize (only with a Developer ID identity and notary credentials). Apple scans
+#     the upload and records a ticket; stapling puts the ticket into the bundle, so
+#     Gatekeeper accepts the app offline and without the "could not verify" warning.
+#     The DMG is notarized and stapled on its own in step 4.
+NOTARIZE=0
+if [ "$SIGN_IDENTITY" != "-" ] && { [ -n "$NOTARY_PROFILE" ] || [ -n "$NOTARY_KEY" ]; }; then
+    NOTARIZE=1
+fi
+notarize() {   # notarize <file: .zip or .dmg>
+    if [ -n "$NOTARY_PROFILE" ]; then
+        xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" --wait --timeout 30m
+    else
+        : "${NOTARY_KEY_ID:?PLANCHETTE_NOTARY_KEY_ID is needed with PLANCHETTE_NOTARY_KEY}"
+        : "${NOTARY_ISSUER:?PLANCHETTE_NOTARY_ISSUER is needed with PLANCHETTE_NOTARY_KEY}"
+        xcrun notarytool submit "$1" --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" \
+            --issuer "$NOTARY_ISSUER" --wait --timeout 30m
+    fi
+}
+if [ "$NOTARIZE" = 1 ]; then
+    UPLOAD="$(mktemp -d)/Planchette-notarize.zip"
+    ditto -c -k --keepParent "$APP" "$UPLOAD"
+    # `--wait` returns 0 for "Invalid" too: read the status, and stop on anything else.
+    notarize "$UPLOAD" | tee "$UPLOAD.log"
+    grep -q "status: Accepted" "$UPLOAD.log" || {
+        echo "notarization of the app was not accepted — see the log: xcrun notarytool log <id>" >&2
+        exit 1
+    }
+    xcrun stapler staple "$APP"
+    xcrun stapler validate "$APP"
+    spctl --assess --type execute --verbose "$APP"
+    rm -rf "$(dirname "$UPLOAD")"
+    echo "→ notarized and stapled $APP"
+elif [ "$SIGN_IDENTITY" != "-" ]; then
+    echo "  (signed with $SIGN_IDENTITY, not notarized: no PLANCHETTE_NOTARY_* credentials)"
+fi
+
 # 4. Build the DMG (staging folder with an Applications alias).
 DMG="$DIST/Planchette.dmg"
 STAGE="$(mktemp -d)/Planchette"
@@ -175,6 +245,16 @@ if ! hdiutil create -volname "Planchette" -srcfolder "$STAGE" -ov -format UDZO "
     hdiutil makehybrid -hfs -hfs-volume-name "Planchette" -o "$RAW" "$STAGE" >/dev/null
     hdiutil convert "$RAW" -format UDZO -o "$DMG" >/dev/null
     rm -f "$RAW"
+fi
+if [ "$NOTARIZE" = 1 ]; then
+    codesign --force --sign "$SIGN_IDENTITY" --timestamp "$DMG"
+    notarize "$DMG" | tee "$DMG.notary.log"
+    grep -q "status: Accepted" "$DMG.notary.log" || {
+        echo "notarization of the DMG was not accepted" >&2
+        exit 1
+    }
+    rm -f "$DMG.notary.log"
+    xcrun stapler staple "$DMG"
 fi
 echo "→ built $DMG"
 

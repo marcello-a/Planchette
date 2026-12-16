@@ -285,8 +285,8 @@ final class ReviewCheckoutTests: XCTestCase {
     }
 
     func testRepoSlugFromRemotes() {
-        XCTAssertEqual(ReviewRequests.repoSlug(fromRemote: "git@github.com:myposter-de/designer-library.git\n"),
-                       "myposter-de/designer-library")
+        XCTAssertEqual(ReviewRequests.repoSlug(fromRemote: "git@github.com:acme/web-shop.git\n"),
+                       "acme/web-shop")
         XCTAssertEqual(ReviewRequests.repoSlug(fromRemote: "https://github.com/Owner/Repo"), "owner/repo")
         XCTAssertNil(ReviewRequests.repoSlug(fromRemote: "git@gitlab.com:o/r.git"))
     }

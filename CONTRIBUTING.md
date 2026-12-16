@@ -194,14 +194,44 @@ verifies it against `SHA256SUMS`, installs it and clears the quarantine flag.
 Keep it working when the release assets change — the README points people at it
 as the primary install route.
 
-The app is ad-hoc signed (runs locally). Distributing to other machines needs a
-Developer ID identity and notarization. Set `SIGN_IDENTITY` in `scripts/package.sh`:
-it then signs the hook helper and the app with the hardened runtime and a secure
-timestamp, and keeps the default designated requirement, which includes the team.
-Notarizing (`xcrun notarytool submit`, `xcrun stapler staple`) is still a separate,
-manual step. This path is not tried yet: under the hardened runtime the iTerm2 /
-Terminal migration also needs the `com.apple.security.automation.apple-events`
-entitlement, which `package.sh` does not add.
+The app is ad-hoc signed by default. A Developer ID build without Gatekeeper's
+"could not verify" warning needs a paid Apple Developer account, and then works
+from the environment — `package.sh` needs no edit:
+
+```sh
+PLANCHETTE_SIGN_IDENTITY="Developer ID Application: Name (TEAMID)" \
+PLANCHETTE_NOTARY_PROFILE=planchette \
+sh scripts/package.sh
+```
+
+The identity signs the hook helper and the app with the hardened runtime and a secure
+timestamp, keeps the default designated requirement (which includes the team), and
+gives the app `macos/Planchette/Planchette.entitlements` (Apple events, for the
+iTerm2 / Terminal migration). With notary credentials — a keychain profile from
+`xcrun notarytool store-credentials planchette`, or an App Store Connect API key as
+`PLANCHETTE_NOTARY_KEY` / `_KEY_ID` / `_ISSUER` — the script then notarizes and staples
+the app and the DMG. Without them it signs and stops there.
+
+In CI, the same happens when the repository has these secrets (`release.yml`,
+"Signing identity"); without them a release stays ad-hoc signed:
+
+| Secret | Value |
+|---|---|
+| `MACOS_CERTIFICATE_P12` | the Developer ID Application certificate with its key, exported as `.p12`, base64 |
+| `MACOS_CERTIFICATE_PASSWORD` | the password of that `.p12` |
+| `NOTARY_API_KEY_P8` | the App Store Connect API key (`AuthKey_XXXX.p8`), its text |
+| `NOTARY_API_KEY_ID` | its key ID |
+| `NOTARY_API_ISSUER` | its issuer ID |
+
+This path is not tried with a real identity yet; the first notarized release is the
+test. Expect one thing on that update: the designated requirement changes from the
+pinned identifier to the team's, so macOS asks once more for the folders each
+terminal reads (see below). After that, answers survive updates again.
+
+`THIRD_PARTY_NOTICES.md` holds the licenses of libghostty and of what it links and
+bundles; `package.sh` copies it into the bundle, and the About panel's credits point at
+it. It is generated: after a Ghostty bump (or a new linked library), run
+`sh scripts/third-party-notices.sh` with GhosttyKit built, and commit the result.
 
 The ad-hoc signature carries a designated requirement pinned to the bundle identifier
 (`designated => identifier "build.planchette.app"`), and `package.sh` fails the build

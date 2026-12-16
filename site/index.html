@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planchette — run many AI coding agents at once, and see which one needs you</title>
+<meta name="description" content="A native macOS terminal built on Ghostty for running many AI coding agents at once. Every terminal shows whether its agent is running, waiting for you, failed, done or free — and your workspace comes back after a quit, an update or a crash. Free and open source.">
+<link rel="canonical" href="{{SITE_URL}}">
+<meta name="theme-color" content="#221a3d">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Planchette">
+<meta property="og:title" content="Planchette — see which AI agent needs you">
+<meta property="og:description" content="A native macOS terminal for running many coding agents at once. Free and open source, built on Ghostty.">
+<meta property="og:url" content="{{SITE_URL}}">
+<meta property="og:image" content="{{SITE_URL}}og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="The Planchette pointer resting on the one terminal, out of six, that waits for an answer">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="pointer.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preload" href="fonts/YoungSerif-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Planchette",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "macOS 14 or later, Linux (preview)",
+  "softwareVersion": "{{VERSION}}",
+  "license": "https://opensource.org/licenses/MIT",
+  "url": "{{SITE_URL}}",
+  "downloadUrl": "https://github.com/marcello-a/Planchette/releases/latest",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="wrap top">
+  <a class="brand" href="./"><img src="pointer.svg" alt="" width="30" height="30">Planchette</a>
+  <nav aria-label="Main">
+    <a class="hide-sm" href="#states">How it works</a>
+    <a class="hide-sm" href="#faq">FAQ</a>
+    <a href="https://github.com/marcello-a/Planchette">GitHub</a>
+  </nav>
+</header>
+
+<main id="main">
+
+<div class="wrap hero">
+  <div>
+    <h1>Run many coding agents at once. See which one needs you.</h1>
+    <p class="lede">Planchette is a native macOS terminal built on Ghostty. Every terminal shows what
+      its agent is doing — running, waiting for you, failed, done or free — and your whole
+      workspace comes back after a quit, an update or a crash.</p>
+
+    <div class="get" id="download">
+      <div class="buttons">
+        <a class="button" href="https://github.com/marcello-a/Planchette/releases/latest/download/Planchette.dmg">Download for macOS</a>
+        <a href="https://github.com/marcello-a/Planchette/tree/main/linux#readme">Linux preview</a>
+      </div>
+      <p class="meta">Version {{VERSION}}. Free and open source (MIT). macOS 14 or later on Apple Silicon.</p>
+      <div class="command">
+        <pre id="install-cmd">curl -fsSL https://raw.githubusercontent.com/marcello-a/Planchette/main/scripts/install.sh | sh</pre>
+        <button class="copy" type="button" data-copy="install-cmd" aria-label="Copy the install command">Copy</button>
+      </div>
+      <p class="meta">The script checks the download against the release checksums and installs to
+        /Applications. <a href="https://github.com/marcello-a/Planchette/blob/main/scripts/install.sh">Read it first</a> — it is about 120 lines.</p>
+    </div>
+  </div>
+
+  <figure class="hero-board" style="margin:0">
+    <div class="board">
+    <img class="pointer" src="pointer-board.svg" alt="" width="44" height="44">
+    <ol class="rows" aria-label="Six terminals. The pointer stops at checkout, which waits for an answer.">
+      <li class="row running"><span class="glyph"></span><span class="name">storefront</span><span class="state">Running</span><span class="task">Splitting the cart summary</span></li>
+      <li class="row done"><span class="glyph"></span><span class="name">storefront-api</span><span class="state">Done</span><span class="task">Rate limiter respects the per-key window</span></li>
+      <li class="row running"><span class="glyph"></span><span class="name">design-system</span><span class="state">Running</span><span class="task">Publishing the release candidate</span></li>
+      <li class="row waiting target"><span class="glyph"></span><span class="name">checkout</span><span class="state">Waiting for you</span><span class="task">Run npm run e2e?  1. Yes  2. No</span></li>
+      <li class="row error"><span class="glyph"></span><span class="name">infra</span><span class="state">Error</span><span class="task">Tests failed: 3 of 57</span></li>
+      <li class="row free"><span class="glyph"></span><span class="name">docs</span><span class="state">Free</span><span class="task">Nothing running</span></li>
+    </ol>
+    </div>
+    <figcaption class="board-caption">A planchette is the pointer on a Ouija board. In a séance with many spirits, it moves to the one that has something to say.</figcaption>
+  </figure>
+</div>
+
+<section aria-labelledby="look">
+  <div class="wrap">
+    <h2 id="look">Every project, every terminal, one window.</h2>
+    <p class="lede">Terminals sit in projects, projects in folders. The panel on the right lists only
+      what wants you: questions and errors first, the oldest on top. ⌘⇧K jumps to the most urgent one.</p>
+    <figure class="shot">
+      <img src="img/overview.png" width="1800" height="1144" loading="lazy"
+           alt="Planchette with three projects in a folder. One terminal asks for permission to run the e2e tests, one failed, one is done; the notifications panel lists them in that order.">
+    </figure>
+  </div>
+</section>
+
+<section id="states" aria-labelledby="states-h">
+  <div class="wrap">
+    <h2 id="states-h">Five states, read from the agent itself.</h2>
+    <p>The states come from the agents' own hooks, which Planchette installs on the first launch. When
+      a hook stays silent, Planchette reads the screen as a fallback.</p>
+    <dl class="states">
+      <div class="running"><span class="glyph" aria-hidden="true"></span><dt>Running</dt><dd>The agent works on a turn.<span>Its prompt hook fired, or a background task still runs.</span></dd></div>
+      <div class="waiting"><span class="glyph" aria-hidden="true"></span><dt>Waiting</dt><dd>It asks a question or wants a permission.<span>Its permission or notification hook, or the question on the screen.</span></dd></div>
+      <div class="error"><span class="glyph" aria-hidden="true"></span><dt>Error</dt><dd>A turn or a command failed.<span>A failed turn, or a non-zero exit code at the prompt.</span></dd></div>
+      <div class="done"><span class="glyph" aria-hidden="true"></span><dt>Done</dt><dd>The turn ended and a result waits for you.<span>Its stop hook.</span></dd></div>
+      <div class="free"><span class="glyph" aria-hidden="true"></span><dt>Free</dt><dd>Nothing runs and nothing waits.<span>A new conversation, or an empty shell prompt.</span></dd></div>
+    </dl>
+  </div>
+</section>
+
+<section aria-labelledby="stays">
+  <div class="wrap">
+    <h2 id="stays">Quit, update or crash. Everything stays.</h2>
+    <p class="lede">The next launch puts your work back by itself: every project and folder, every
+      terminal in its folder with what it printed, and every agent conversation where it stopped.</p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th scope="col">What</th><th scope="col">After a quit, an update or a crash</th><th scope="col">After a reboot</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Projects, folders, tabs, splits, windows, tags, colors, notes</th><td class="yes">Kept</td><td class="yes">Kept</td></tr>
+          <tr><th scope="row">What each terminal printed, and the line you were typing</th><td class="yes">Kept</td><td class="yes">Kept</td></tr>
+          <tr><th scope="row">A Claude Code conversation</th><td class="part">Never stops in a durable terminal (tmux); resumed otherwise</td><td class="part">Resumed with <code>claude --resume</code></td></tr>
+          <tr><th scope="row">Codex, Gemini, Qwen, Copilot, Cursor, Grok, Kimi, Droid, Auggie, Cline</th><td class="part">Never stops in a durable terminal; resumed otherwise</td><td class="part">Resumed with the agent's own command</td></tr>
+          <tr><th scope="row">A dev server or another startup command</th><td class="part">Never stops in a durable terminal; started again otherwise</td><td class="part">Started again</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small quiet" style="margin-top:1rem">No app can keep a process alive through a reboot. With tmux installed
+      (<code>brew install tmux</code>), the agent keeps working while Planchette is closed, and the next
+      launch re-attaches to the live session.</p>
+  </div>
+</section>
+
+<section aria-labelledby="notepad">
+  <div class="wrap feature">
+    <div>
+      <h2 id="notepad">Write the next prompts while the agent works.</h2>
+      <ul>
+        <li><strong>A notepad beside every terminal</strong> (⌘J), saved with the workspace.</li>
+        <li><strong>One click sends a prompt</strong>, or adds it as a draft for you to finish.</li>
+        <li><strong>Markdown as you type</strong>, with lists that continue and code blocks that fold.</li>
+        <li><strong>A history</strong> of the last 100 prompts you sent or deleted.</li>
+      </ul>
+    </div>
+    <figure>
+      <img src="img/notepad.gif" width="960" height="567" loading="lazy"
+           alt="The notepad: three prompts written ahead. The return arrow sends one to the terminal; the down arrow adds the next one as a draft.">
+    </figure>
+  </div>
+</section>
+
+<section aria-labelledby="reviews">
+  <div class="wrap feature flip">
+    <div>
+      <h2 id="reviews">Pull requests that wait for your review.</h2>
+      <ul>
+        <li><strong>Claude reviews each request</strong> in a checkout that nobody works in, or in a temporary worktree.</li>
+        <li><strong>You decide per finding:</strong> comment, fix or skip.</li>
+        <li><strong>Nothing reaches GitHub</strong> before you click send.</li>
+      </ul>
+      <p class="small quiet" style="margin-top:1rem">An alpha feature, off by default. It needs the GitHub CLI (<code>gh</code>).</p>
+    </div>
+    <figure class="narrow">
+      <img src="img/reviews.gif" width="600" height="856" loading="lazy"
+           alt="The Reviews panel: a pull request asks for a review, Claude reviews it in its own terminal, the findings come back with comment, fix or skip preselected, and Send review posts them.">
+    </figure>
+  </div>
+</section>
+
+<section aria-labelledby="find">
+  <div class="wrap feature">
+    <div>
+      <h2 id="find">Find the one that asks, in any project.</h2>
+      <ul>
+        <li><strong>Search every terminal</strong> by name, folder, branch, ticket, tag or prompt (⇧⇧ or ⌘K).</li>
+        <li><strong>Find text in a terminal</strong> with every match marked (⌘F), also in tmux history.</li>
+        <li><strong>A desktop notification</strong> when a terminal needs you; a click on it opens that terminal.</li>
+      </ul>
+    </div>
+    <figure>
+      <img src="img/tour.gif" width="960" height="600" loading="lazy"
+           alt="A question arrives in another project. Search finds it, Enter jumps there, and find marks the text in its terminal.">
+    </figure>
+  </div>
+</section>
+
+<section aria-labelledby="agents-h">
+  <div class="wrap">
+    <h2 id="agents-h">Works with the agents you use.</h2>
+    <p>Planchette writes its hooks into each agent's own settings when the agent is installed. No
+      configuration, no account, no API key.</p>
+    <ul class="agents">
+      <li class="lead">Claude Code</li>
+      <li>Codex</li>
+      <li>Gemini CLI</li>
+      <li>Qwen Code</li>
+      <li>GitHub Copilot CLI</li>
+      <li>Cursor CLI</li>
+      <li>Grok</li>
+      <li>Mistral Vibe</li>
+      <li>Kimi Code</li>
+      <li>Droid</li>
+      <li>Auggie</li>
+      <li>Cline</li>
+    </ul>
+    <p class="small quiet" style="margin-top:1.25rem">Claude Code on another model behind an Anthropic-compatible endpoint
+      (DeepSeek, Qwen, Kimi, GLM) counts as Claude Code. Any other program runs in Planchette as in
+      any terminal.</p>
+  </div>
+</section>
+
+<section aria-labelledby="compare">
+  <div class="wrap">
+    <h2 id="compare">How it compares.</h2>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th scope="col"></th><th scope="col">Planchette</th><th scope="col">A terminal app (Ghostty, iTerm2)</th><th scope="col">tmux in a terminal</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Shows what each agent does</th><td class="yes">Yes, live</td><td class="no">No</td><td class="no">No</td></tr>
+          <tr><th scope="row">A list of what waits for you</th><td class="yes">Yes</td><td class="no">No</td><td class="no">No</td></tr>
+          <tr><th scope="row">Agents keep running when you quit</th><td class="yes">Yes, with tmux</td><td class="no">No</td><td class="yes">Yes</td></tr>
+          <tr><th scope="row">Layout and conversations back after a reboot</th><td class="yes">Yes</td><td class="no">Partly (window restore)</td><td class="part">With a plugin</td></tr>
+          <tr><th scope="row">Native GPU rendering</th><td class="yes">Yes (libghostty)</td><td class="yes">Yes</td><td class="part">The host terminal's</td></tr>
+          <tr><th scope="row">Runs inside another terminal</th><td class="no">No, it is the terminal</td><td class="no">No</td><td class="yes">Yes</td></tr>
+          <tr><th scope="row">Platforms</th><td>macOS; Linux preview</td><td>macOS, Linux</td><td>Any Unix</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="privacy-h">
+  <div class="wrap">
+    <h2 id="privacy-h">Your terminals stay on your Mac.</h2>
+    <p>Planchette asks once whether it may send a daily usage report under a random ID: which features
+      you use, how big the workspace is, which errors happened. Nothing is sent before you say yes, and
+      never a path, a name, a prompt or terminal text. Settings → Privacy shows the last report word
+      for word and changes your answer.</p>
+    <p>Read <a href="https://github.com/marcello-a/Planchette/blob/main/docs/TELEMETRY.md">every field of the report</a>
+      and the <a href="privacy.html">privacy policy</a>.</p>
+  </div>
+</section>
+
+<section id="faq" class="faq" aria-labelledby="faq-h">
+  <div class="wrap">
+    <h2 id="faq-h">Questions</h2>
+    <details>
+      <summary>macOS says it "could not verify Planchette is free of malware". Why?</summary>
+      <div>
+        <p>The app is ad-hoc signed, not notarized by Apple, which needs a paid developer account. The
+          install script clears the warning for you. If you used the DMG, run:</p>
+        <pre>xattr -dr com.apple.quarantine /Applications/Planchette.app</pre>
+        <p>Or open System Settings → Privacy &amp; Security and click Open Anyway after the first
+          blocked launch.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Do I need Claude Code?</summary>
+      <div><p>No. Planchette is a full terminal for any program. The live states come from the agents in
+        the list above; Claude Code gets the most, such as tab names from the conversation and one-line
+        summaries of what each terminal does.</p></div>
+    </details>
+    <details>
+      <summary>Does it cost anything, or need an account?</summary>
+      <div><p>No. Planchette is free and open source under the MIT license, and it needs no account.
+        The AI summaries use your existing <code>claude</code> login.</p></div>
+    </details>
+    <details>
+      <summary>Does it run on Linux or on Intel Macs?</summary>
+      <div><p>Linux (x86_64 and aarch64) is a preview: a GTK window with VTE terminals around the same
+        logic, without the notepad, the Jira, to-do and Reviews panels and auto-update yet.
+        <a href="https://github.com/marcello-a/Planchette/tree/main/linux#readme">Install the Linux preview</a>.
+        The macOS app needs Apple Silicon.</p></div>
+    </details>
+    <details>
+      <summary>How does it update?</summary>
+      <div><p>In the app. Planchette checks GitHub for a new release and offers Install &amp; Relaunch,
+        or installs the update the next time you quit, so no running turn stops.</p></div>
+    </details>
+    <details>
+      <summary>Can an agent drive Planchette?</summary>
+      <div><p>Yes. Every terminal has the <code>planchette</code> CLI and a socket API: list, open, focus,
+        send a prompt, wait for a state, read the screen.
+        <a href="https://github.com/marcello-a/Planchette/blob/main/docs/API.md">Read the API</a>.</p></div>
+    </details>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="cols">
+      <nav aria-label="Project">
+        <a href="https://github.com/marcello-a/Planchette">Source on GitHub</a>
+        <a href="https://github.com/marcello-a/Planchette/releases">Releases</a>
+        <a href="https://github.com/marcello-a/Planchette/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://github.com/marcello-a/Planchette/blob/main/CONTRIBUTING.md">Contribute</a>
+        <a href="https://github.com/marcello-a/Planchette/security/policy">Security</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/marcello-a/Planchette/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a>
+      </nav>
+      <nav aria-label="Support">
+        <a href="https://github.com/sponsors/marcello-a">Sponsor on GitHub</a>
+        <a href="https://ko-fi.com/boneslab">Buy me a coffee</a>
+      </nav>
+    </div>
+    <p class="origin">Planchette is free software under the MIT license, built on Ghostty (libghostty).
+      Ghostty is a project of its own and does not endorse this one.</p>
+  </div>
+</footer>
+
+<script>
+  // The install command's Copy button. Without JavaScript the command is still selectable.
+  document.querySelectorAll("[data-copy]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var text = document.getElementById(button.dataset.copy).textContent.trim();
+      navigator.clipboard.writeText(text).then(function () {
+        button.textContent = "Copied";
+        setTimeout(function () { button.textContent = "Copy"; }, 1800);
+      }, function () {
+        button.textContent = "Select the text to copy";
+      });
+    });
+  });
+</script>
+</body>
+</html>

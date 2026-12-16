@@ -208,7 +208,7 @@ enum JiraTickets {
     static let maxResults = 50
     static let fields = "summary,status,issuetype,priority,assignee,created,statuscategorychangedate"
 
-    /// `myposter.atlassian.net`, `https://myposter.atlassian.net/jira/your-work` → the site's root
+    /// `acme.atlassian.net`, `https://acme.atlassian.net/jira/your-work` → the site's root
     /// over https. Nil for something that is not a host; plain http is refused (the token would go
     /// out in the clear).
     static func normalizedSite(_ raw: String) -> URL? {

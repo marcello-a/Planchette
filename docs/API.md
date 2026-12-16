@@ -350,7 +350,7 @@ Returned by every `session.*` command.
 | Field | Type | Meaning |
 |---|---|---|
 | `id` | string | terminal id |
-| `title` | string | the name the app derives: a name you typed, else the ticket of the branch and the last prompt (`NIE-1902 · Add the switch`). The tab bar shows what Settings → Tabs says (the conversation's summary, by default), so the two can differ |
+| `title` | string | the name the app derives: a name you typed, else the ticket of the branch and the last prompt (`ABC-1902 · Add the switch`). The tab bar shows what Settings → Tabs says (the conversation's summary, by default), so the two can differ |
 | `path` | string | live working directory |
 | `state` | string | `running` · `waiting` · `ready` · `error` · `free`. A terminal whose turn ended while Claude still runs a shell or an agent in the background is `running` (Settings → Terminals → Status turns that off) |
 | `turn_state` | string | `ready` or `free`, present only when `state` is `running` for that reason: the state the turn itself is in. `session.prompt` and `session.wait` go by it |
@@ -379,7 +379,7 @@ Everything in `session`, plus:
 | `age` | string | the printed age (`42s`, `12m`, `1h 20m`, `2d 2h`, `1w 2d`) |
 | `short_path` | string | last two path segments |
 | `branch` | string | checked-out branch (absent outside a repo, and for ~10 s after launch — it is polled) |
-| `ticket` | string | ticket key in that branch, e.g. `NIE-1902` (absent if none) |
+| `ticket` | string | ticket key in that branch, e.g. `ABC-1902` (absent if none) |
 | `tags` | array | the terminal's tags |
 | `durable` | bool | tmux-backed, survives an app restart |
 | `muted` | bool | silent: snoozed (or in a parked project, which this list omits) |

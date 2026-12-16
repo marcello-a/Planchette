@@ -10,7 +10,7 @@ enum Worktrees {
     // MARK: Pure helpers
 
     /// Directory name for a branch: one path segment, no slashes, no spaces.
-    /// `marcello/feat/NIE-123-x` → `marcello-feat-NIE-123-x`.
+    /// `marcello/feat/ABC-123-x` → `marcello-feat-ABC-123-x`.
     static func slug(forBranch branch: String) -> String {
         let collapsed = branch
             .trimmingCharacters(in: .whitespacesAndNewlines)

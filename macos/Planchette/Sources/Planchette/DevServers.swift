@@ -18,7 +18,7 @@ struct DevServer: Identifiable, Equatable {
     /// The address the server itself printed for this port — its network URL
     /// when it announced one, read off the terminal (see `bestURL`). Nil until
     /// one is found; only then can a chip know the scheme and the host, and
-    /// `https://vite.myposter.de:8082` is a different page from
+    /// `https://app.example.test:8082` is a different page from
     /// `http://localhost:8082`.
     var resolvedURL: URL?
 
@@ -58,7 +58,7 @@ struct ServerURLLookups: Equatable {
     }
 
     /// Addresses already learned, keyed by port. Kept because a banner scrolls
-    /// away: once a server has told us it serves `https://vite.myposter.de:8082`,
+    /// away: once a server has told us it serves `https://app.example.test:8082`,
     /// that stays true until the port itself goes away.
     private(set) var urls: [Int: URL] = [:]
     /// Searches per port that found nothing yet.
@@ -231,7 +231,7 @@ enum DevServerScanner {
     ///
     /// The port comes from the OS (the kernel's socket list), which knows it for certain but
     /// nothing else; the scheme and the host only exist in what the server
-    /// printed. Vite serving `https://photo-frame-designer.myposter.de:8082`
+    /// printed. Vite serving `https://shop.example.test:8082`
     /// on port 8082 is the case that matters: guessing `http://localhost` there
     /// opens a page that does not answer.
     ///

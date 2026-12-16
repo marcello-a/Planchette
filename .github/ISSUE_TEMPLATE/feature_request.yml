@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest something Planchette should do. (Help → Request a feature… in the app opens this with your version filled in.)
+title: "Feature request: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like Planchette to do?
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What are you doing today instead?
+      description: The workaround, or the moment you missed it. This says more than a solution.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Planchette version
+      placeholder: "0.2.58"

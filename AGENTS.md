@@ -26,7 +26,9 @@ groups terminals by project. See [README.md](README.md) and
    patches in `vendor/patches/ghostty`, applied before every build by
    `scripts/apply-ghostty-patches.sh` (CI, CONTRIBUTING); each patch is its own
    reviewed change too, and a bump must carry every patch forward or drop it on
-   purpose (`scripts/test-ghostty-patches.sh` fails when one no longer fits).
+   purpose (`scripts/test-ghostty-patches.sh` fails when one no longer fits). A bump
+   also regenerates `THIRD_PARTY_NOTICES.md` (`sh scripts/third-party-notices.sh`):
+   the app ships what libghostty links, and each license travels with it.
 3. **Everything user-facing is localized.** Never hardcode a display string.
    Add an `LKey` case and a value in **all** language tables in
    `Localization.swift` (EN is the required fallback — a test enforces it).

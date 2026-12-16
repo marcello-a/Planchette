@@ -1,0 +1,10 @@
+# Blank issues stay on: the app's Help → "Request a feature…" opens /issues/new with a
+# pre-filled body (Help.featureRequestURL), which a disabled blank issue would lose.
+blank_issues_enabled: true
+contact_links:
+  - name: Question or idea to discuss
+    url: https://github.com/marcello-a/Planchette/discussions
+    about: Ask how something works, share a setup, or talk an idea through before it becomes an issue.
+  - name: Security problem
+    url: https://github.com/marcello-a/Planchette/security/advisories/new
+    about: Report it privately, not in a public issue (SECURITY.md).
