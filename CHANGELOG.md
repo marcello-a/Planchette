@@ -35,6 +35,10 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
   search opens (about 2 ms): a key costs about 0.5 ms.
 - **Switching to another app costs the main thread less.** The workspace file (`state.json`) and
   the usage counts are encoded and written in the background.
+- **The menu bar item redraws only when one of its numbers changes.** It redrew on every change
+  in the app (a terminal's title, a branch, a state) and drew a picture of itself again for each
+  display: with 40 terminals, almost half of the main thread's time while one terminal's title
+  changed. A title change now costs about half the CPU it did.
 - **Fewer redraws and wakeups:** a key in a terminal's find bar redraws only the bar, not the whole
   window; a sidebar row that changes height no longer redraws the sidebar; a tool call that keeps a
   terminal's state skips the dock badge and the visibility checks; an animated terminal title that

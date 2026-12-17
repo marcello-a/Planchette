@@ -172,4 +172,21 @@ final class ThirdPerformancePassTests: XCTestCase {
         XCTAssertFalse(skips(sweptAgo: nil, awayFor: 5), "no sweep that GitHub answered yet")
         XCTAssertFalse(skips(sweptAgo: 20, awayFor: nil), "never left")
     }
+
+    func testMenuBarCountsTakeQuestionsErrorsAndUnseenResultsOfLoudTerminals() {
+        func session(_ state: AttentionState, seen: Bool = true) -> TerminalSession {
+            var session = TerminalSession(groupID: UUID(), workingDirectory: "/tmp")
+            session.state = state
+            session.seen = seen
+            return session
+        }
+        let muted = session(.waiting)
+        let all = [session(.error), session(.waiting), session(.ready, seen: false), session(.ready),
+                   session(.running), session(.free), muted]
+        let counts = MenuBarCounts.of(all) { $0.id == muted.id }
+        XCTAssertEqual(counts, MenuBarCounts(errors: 1, waiting: 1, ready: 1),
+                       "a read result and a muted question are not counted")
+        XCTAssertFalse(counts.isQuiet)
+        XCTAssertTrue(MenuBarCounts.of([session(.running), session(.ready)]) { _ in false }.isQuiet)
+    }
 }

@@ -270,6 +270,10 @@ terminal's environment can name a dead instance, so the hook falls back to
 session. The inbox, menu-bar badge, and quick switcher are all just sorted views
 over these states (favorites first, `asking` before `done`, longest-waiting
 first). Focusing an `asking`/`done` terminal clears it.
+The menu-bar badge does not watch `AppState` itself: `MenuBarStore` reads
+`AppState.menuBarCounts` once per turn of the main queue after a publish and
+publishes only a change, because the status item redraws a picture of itself
+for every display on each update.
 
 **The forwarder is native; the script is its fallback.** Claude Code runs
 `~/.planchette/planchette-hook` on every hook event of every agent — each tool call

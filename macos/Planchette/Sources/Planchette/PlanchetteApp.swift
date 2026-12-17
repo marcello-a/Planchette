@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 @main
@@ -87,8 +88,7 @@ struct PlanchetteApp: App {
             MenuBarContent()
                 .environmentObject(delegate.appState)
         } label: {
-            MenuBarLabel()
-                .environmentObject(delegate.appState)
+            MenuBarLabel(store: delegate.menuBarStore)
         }
     }
 }
@@ -312,6 +312,7 @@ struct InfoTab: View {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let appState: AppState
     let updater: UpdateService
+    let menuBarStore: MenuBarStore
     private var hookServer: HookServer?
     private(set) var isTerminating = false
 
@@ -319,6 +320,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let state = MainActor.assumeIsolated { AppState() }
         self.appState = state
         self.updater = MainActor.assumeIsolated { UpdateService(appState: state) }
+        self.menuBarStore = MainActor.assumeIsolated {
+            MenuBarStore(changes: state.objectWillChange) { [weak state] in state?.menuBarCounts }
+        }
         super.init()
         // Wired here, not in applicationDidFinishLaunching: the restore dialog
         // runs a nested modal loop, and a click that launched the app would be
@@ -1056,37 +1060,71 @@ struct ReviewsToolbarButton: View {
 }
 
 struct MenuBarLabel: View {
-    @EnvironmentObject var appState: AppState
+    /// Not `AppState`: see `AppState.menuBarCounts`.
+    @ObservedObject var store: MenuBarStore
 
     var body: some View {
-        // The same list the menu under it shows (`menuBarQueue`), and the same count as the
-        // dock: a question or an error wants you until it is answered — reading it does not
-        // answer it, so it stays. A result is news only until you have seen it. Snoozed and
-        // parked terminals are left out everywhere.
-        let errors = appState.errorCount
-        let waiting = appState.waitingCount
-        let ready = appState.unseenCount(.ready)
-        if errors == 0 && waiting == 0 && ready == 0 {
+        // The same count as the dock: a question or an error wants you until it is answered —
+        // reading it does not answer it, so it stays. A result is news only until you have seen it.
+        let counts = store.counts
+        if counts.isQuiet {
             Image(systemName: "moon.zzz")
         } else {
             // Sprite + count per state, in urgency order (error → waiting →
             // done). The menu bar takes an NSImage, not a SwiftUI Canvas, and
             // it must stay coloured: the state IS the colour.
             HStack(spacing: 3) {
-                if errors > 0 {
+                if counts.errors > 0 {
                     Image(nsImage: StatePixels.nsImage(.error, pointSize: 14))
-                    Text("\(errors)")
+                    Text("\(counts.errors)")
                 }
-                if waiting > 0 {
+                if counts.waiting > 0 {
                     Image(nsImage: StatePixels.nsImage(.waiting, pointSize: 14))
-                    Text("\(waiting)")
+                    Text("\(counts.waiting)")
                 }
-                if ready > 0 {
+                if counts.ready > 0 {
                     Image(nsImage: StatePixels.nsImage(.ready, pointSize: 14))
-                    Text("\(ready)")
+                    Text("\(counts.ready)")
                 }
             }
         }
+    }
+}
+
+/// The menu bar item's numbers, apart from `AppState` (see `AppState.menuBarCounts`): they are
+/// read again after the writes of one turn of the main queue, and published only when one of
+/// them changed.
+@MainActor
+final class MenuBarStore: ObservableObject {
+    @Published private(set) var counts = MenuBarCounts()
+    private let read: @MainActor () -> MenuBarCounts?
+    private var watch: AnyCancellable?
+    private var queued = false
+
+    /// `changes` fires before every write of the source; `read` gives its counts after it.
+    init(changes: ObservableObjectPublisher, read: @escaping @MainActor () -> MenuBarCounts?) {
+        self.read = read
+        refresh()
+        watch = changes.sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.queueRefresh() }
+        }
+    }
+
+    private func queueRefresh() {
+        guard !queued else { return }
+        queued = true
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                self?.queued = false
+                self?.refresh()
+            }
+        }
+    }
+
+    /// A write of equal numbers would still redraw the item: only a change is published.
+    func refresh() {
+        guard let new = read(), new != counts else { return }
+        counts = new
     }
 }
 

@@ -1968,11 +1968,15 @@ final class AppState: ObservableObject {
         Set(sessions(in: group).map(\.currentDirectory)).count <= 1
     }
 
-    var waitingCount: Int {
-        sessions.values.filter { $0.state == .waiting && !isMuted($0) }.count
-    }
-    var errorCount: Int {
-        sessions.values.filter { $0.state == .error && !isMuted($0) }.count
+    /// From the menu bar's own counts, so the two can never disagree.
+    var waitingCount: Int { menuBarCounts.waiting }
+    var errorCount: Int { menuBarCounts.errors }
+
+    /// What the menu bar item shows. The item watches these three numbers (`MenuBarStore`), not
+    /// `AppState`: on every redraw it draws a picture of itself again for each display, and that
+    /// cost more than the rest of a title change with 40 terminals.
+    var menuBarCounts: MenuBarCounts {
+        MenuBarCounts.of(sessions.values) { isMuted($0) }
     }
 
     // MARK: Mutations
@@ -4470,4 +4474,29 @@ final class StateWriter: @unchecked Sendable {
 /// The open find bars (`AppState.finds`), observed by the bars alone.
 final class FindStore: ObservableObject {
     @Published var finds: [UUID: TerminalFind] = [:]
+}
+
+/// The three numbers of the menu bar item, in urgency order: the same list the menu under it
+/// shows (`menuBarQueue`). A question or an error counts until it is answered; a result only
+/// until you have seen it. Snoozed and parked terminals are left out.
+struct MenuBarCounts: Equatable {
+    var errors = 0
+    var waiting = 0
+    var ready = 0
+
+    var isQuiet: Bool { errors == 0 && waiting == 0 && ready == 0 }
+
+    static func of<S: Sequence>(_ sessions: S, isMuted: (TerminalSession) -> Bool) -> MenuBarCounts
+    where S.Element == TerminalSession {
+        var counts = MenuBarCounts()
+        for session in sessions where !isMuted(session) {
+            switch session.state {
+            case .error: counts.errors += 1
+            case .waiting: counts.waiting += 1
+            case .ready where !session.seen: counts.ready += 1
+            default: break
+            }
+        }
+        return counts
+    }
 }

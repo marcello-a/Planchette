@@ -61,7 +61,7 @@ groups terminals by project. See [README.md](README.md) and
 
 | File | Responsibility |
 |------|----------------|
-| `PlanchetteApp.swift` | App entry, `AppDelegate`, windows/menus/toolbar, Settings, restore dialog |
+| `PlanchetteApp.swift` | App entry, `AppDelegate`, windows/menus/toolbar, Settings, restore dialog. The menu bar item watches `MenuBarStore` (the three counts of `AppState.menuBarCounts`, published only on a change), not `AppState` |
 | `AppState.swift` | Single source of truth (`@MainActor`): sessions, groups, windows, attention, persistence, import. `StateWriter` encodes and writes `state.json` on a serial queue (quit waits for it); `FindStore` holds the find bars, observed by the bars alone |
 | `Models.swift` | `TerminalSession`, `SessionGroup`, `WindowModel`, `PersistedState` (all `Codable`, backward-compatible decoding) |
 | `GhosttyRuntime.swift` | libghostty app instance + C-API callbacks (title/pwd/clipboard) |
@@ -265,7 +265,9 @@ script `hook/planchette-hook` where the helper does not run (`HookInstaller.depl
 - **A text that changes on every keystroke does not live in a `@Published` value.** A keystroke in the
   notepad would redraw the whole window; the text is kept apart and written when the state is saved.
   The find bar's needle is published, but by `FindStore`, which only the bar observes — not by
-  `AppState`, whose every publish redraws the window, the sidebar and the menus.
+  `AppState`, whose every publish redraws the window, the sidebar and the menus. The menu bar item
+  watches `MenuBarStore` for the same reason: it draws a picture of itself for every display on each
+  redraw, which with 40 terminals cost more than the rest of a title change.
 - **A parked project is filtered exactly like a snoozed one.** `AppState.isMuted`
   is THE filter for anything that counts or announces attention — badge, dock
   count, banner, inbox, notifications panel — and it covers both reasons a
