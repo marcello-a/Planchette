@@ -45,11 +45,13 @@ extension AppState {
             let (retry, missing) = board.mergeTodoist(tasks)
             updateTodos(push: false) { $0 = board }
             for push in retry { await sendTodoist(push, token: token) }
-            // ponytail: one lookup per card whose task left the filter, every poll. Fine for a
-            // handful; batch via the completed-tasks endpoint if boards get large.
-            var finished: Set<String> = []
-            for id in missing where await Self.isFinished(id, token: token) { finished.insert(id) }
-            if !finished.isEmpty { updateTodos(push: false) { $0.finishTodoist(ids: finished) } }
+            // One lookup per card whose task left the filter: done, or no longer mirrored, so the
+            // next poll does not ask again. No answer changes nothing.
+            var states: [String: TodoistTaskState] = [:]
+            for id in missing {
+                if let state = await Self.taskState(id, token: token) { states[id] = state }
+            }
+            if !states.isEmpty { updateTodos(push: false) { $0.settleTodoist(states) } }
         } else if case .failure(let error) = answer {
             failure = error
         }
@@ -62,10 +64,8 @@ extension AppState {
         Task { await syncTodoist() }
     }
 
-    /// The board changed by the user's hand: tell Todoist.
-    func pushTodoist(from old: TodoBoard, to new: TodoBoard) {
-        guard todoistActive else { return }
-        let pushes = TodoistSync.pushes(from: old, to: new)
+    /// The board changed by the user's hand: tell Todoist, in order.
+    func sendTodoist(_ pushes: [TodoistPush]) {
         guard !pushes.isEmpty else { return }
         let token = todoistToken
         Task { for push in pushes { await sendTodoist(push, token: token) } }
@@ -76,11 +76,19 @@ extension AppState {
               let (data, response) = try? await todoistSession.data(for: TodoistSync.request(for: push, token: token)),
               (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) == true
         else { return Log.error("todoist.push_failed", "\(push)") }
-        // A new card learns its task, so the next poll does not add it a second time.
+        // A new card learns its task, so the next poll does not add it a second time. One moved
+        // to done before Todoist answered closes its task now.
         if case .create(let card, _) = push, let task = TodoistSync.parseTask(data) {
+            var closes = false
             updateTodos(push: false) { board in
-                board.update(card) { $0.todoistID = task.id; $0.link = $0.link ?? task.url }
+                board.update(card) { item in
+                    item.todoistID = task.id
+                    item.link = item.link ?? task.url
+                    closes = item.lane == .done
+                    item.todoistClosePending = closes
+                }
             }
+            if closes { await sendTodoist(.close(task.id), token: token) }
         }
     }
 
@@ -100,12 +108,11 @@ extension AppState {
         return .success(tasks)
     }
 
-    /// Completed, or gone (404): either way the card is done. Out of reach is not.
-    nonisolated static func isFinished(_ id: String, token: String) async -> Bool {
+    /// What Todoist says about a task that left the filter; `nil` when it did not answer.
+    nonisolated static func taskState(_ id: String, token: String) async -> TodoistTaskState? {
         guard let (data, response) = try? await todoistSession.data(for: TodoistSync.taskRequest(token: token, id: id)),
-              let http = response as? HTTPURLResponse else { return false }
-        if http.statusCode == 404 { return true }
-        return http.statusCode == 200 && TodoistSync.parseTask(data)?.checked == true
+              let http = response as? HTTPURLResponse else { return nil }
+        return TodoistTaskState.of(status: http.statusCode, data: data)
     }
 }
 

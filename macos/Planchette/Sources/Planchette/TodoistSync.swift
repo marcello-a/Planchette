@@ -112,44 +112,91 @@ enum TodoistSync {
     }
 }
 
+/// What Todoist says about one task that left the filter.
+enum TodoistTaskState: Equatable {
+    /// Completed, or gone (404): the card is done.
+    case finished
+    /// Still open, only no longer in the filter: the card stops mirroring it.
+    case open
+
+    /// `nil`: no answer to go by (offline, a server error), so nothing changes.
+    static func of(status: Int, data: Data) -> TodoistTaskState? {
+        if status == 404 { return .finished }
+        guard status == 200, let task = TodoistSync.parseTask(data) else { return nil }
+        return task.checked ? .finished : .open
+    }
+}
+
 extension TodoBoard {
     /// Todoist's answer for the filter into the board. New tasks queue up, renamed ones are
-    /// renamed. Returns what Todoist still has to hear — done cards whose task is open (a close
-    /// that did not get through: the board's done wins) — and the open cards whose task left the
-    /// filter, for the caller to look up (`finishTodoist`).
-    mutating func mergeTodoist(_ tasks: [TodoistTask]) -> (retry: [TodoistPush], missing: [String]) {
+    /// renamed, a task reopened in Todoist takes its card out of `done`. Returns what Todoist
+    /// still has to hear (a close of ours it has not taken yet) and the open cards whose task
+    /// left the filter, for the caller to look up (`TodoistTaskState`).
+    mutating func mergeTodoist(_ tasks: [TodoistTask], now: Date = Date()) -> (retry: [TodoistPush], missing: [String]) {
+        let seen = Set(tasks.map(\.id))
+        // A deleted card's task stays away while it is in the filter; once it leaves, it is forgotten.
+        todoistSkipped.formIntersection(seen)
+        // A close Todoist has taken: the task left the filter.
+        for index in items.indices where items[index].todoistClosePending {
+            if let id = items[index].todoistID, !seen.contains(id) { items[index].todoistClosePending = false }
+        }
         let synced = Dictionary(items.compactMap { item in item.todoistID.map { ($0, item) } },
                                 uniquingKeysWith: { a, _ in a })
         var retry: [TodoistPush] = []
-        for task in tasks {
+        for task in tasks where !todoistSkipped.contains(task.id) {
             guard let text = Self.cleaned(task.content) else { continue }
-            // A card typed here whose create is still in flight, or one from before the sync.
+            // A card typed here whose create is still in flight, or one from before the sync. Never
+            // a done card: an old title that matches says nothing about a task made since.
             if synced[task.id] == nil,
-               let local = items.firstIndex(where: { $0.todoistID == nil && $0.text == text }) {
+               let local = items.firstIndex(where: { $0.todoistID == nil && $0.lane != .done && $0.text == text }) {
                 items[local].todoistID = task.id
                 items[local].link = items[local].link ?? task.url
                 continue
             }
             guard let card = synced[task.id] else {
-                var item = TodoItem(text: text)
+                var item = TodoItem(text: text, createdAt: now)
                 item.todoistID = task.id
                 item.link = task.url
                 if !task.description.isEmpty { item.note = task.description }
                 items.append(item)
                 continue
             }
-            if card.lane == .done { retry.append(.close(task.id)); continue }
+            if card.lane == .done {
+                if card.todoistClosePending {
+                    retry.append(.close(task.id))
+                    continue
+                }
+                move(card.id, to: .queued, now: now)
+            }
             if card.text != text { update(card.id) { $0.text = text } }
         }
-        let seen = Set(tasks.map(\.id))
         let missing = items.filter { $0.lane != .done }.compactMap(\.todoistID).filter { !seen.contains($0) }
         return (retry, missing)
     }
 
-    /// Cards whose task was completed or deleted in Todoist move to done.
-    mutating func finishTodoist(ids: Set<String>, now: Date = Date()) {
+    /// The answers about the tasks that left the filter: a finished task's card moves to `done`,
+    /// an open one's card stops mirroring it, so it is looked up once and not on every poll.
+    mutating func settleTodoist(_ states: [String: TodoistTaskState], now: Date = Date()) {
         for item in items where item.lane != .done {
-            if let id = item.todoistID, ids.contains(id) { move(item.id, to: .done, now: now) }
+            guard let id = item.todoistID, let state = states[id] else { continue }
+            switch state {
+            case .finished: move(item.id, to: .done, now: now)
+            case .open: update(item.id) { $0.todoistID = nil }
+            }
+        }
+    }
+
+    /// A close or a reopen about to go to Todoist: what the card has to remember of it.
+    mutating func markTodoist(_ pushes: [TodoistPush]) {
+        for push in pushes {
+            switch push {
+            case .close(let task), .reopen(let task):
+                let closing = if case .close = push { true } else { false }
+                for index in items.indices where items[index].todoistID == task {
+                    items[index].todoistClosePending = closing
+                }
+            case .create, .rename: break
+            }
         }
     }
 }

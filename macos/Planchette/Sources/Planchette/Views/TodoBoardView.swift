@@ -493,7 +493,9 @@ struct TodoistSettings: View {
                 saveToken()
                 Task {
                     switch await appState.syncTodoist() {
-                    case nil: result = L10n.t(.todoistSynced)
+                    case nil:
+                        result = L10n.t(.todoistSynced)
+                        Telemetry.count(.todoistSynced)
                     case .unauthorized: result = L10n.t(.todoistErrorUnauthorized)
                     case .failed: result = L10n.t(.todoistErrorFailed)
                     }

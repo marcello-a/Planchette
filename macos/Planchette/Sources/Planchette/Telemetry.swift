@@ -167,6 +167,7 @@ enum TelemetryFeature: String, CaseIterable, Codable {
     case notificationsOpened = "notifications_opened"
     case reviewsOpened = "reviews_opened"
     case todoAdded = "todo_added"
+    case todoistSynced = "todoist_synced"
     // Terminals, more
     case paneToOwnTab = "pane_to_own_tab"
     case markedRead = "marked_read"

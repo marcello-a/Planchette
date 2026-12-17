@@ -64,6 +64,10 @@ struct TodoItem: Identifiable, Codable, Equatable {
     var watchedPR: String?
     /// The Todoist task the card mirrors (`TodoistSync`).
     var todoistID: String?
+    /// The card went to `done` here and Todoist may not know yet: the close is sent again until
+    /// the task leaves the filter. Without it, an open task under a done card was reopened in
+    /// Todoist, and the card follows it out of `done`.
+    var todoistClosePending = false
 
     init(id: UUID = UUID(), text: String, lane: TodoLane = .queued, createdAt: Date = Date()) {
         self.id = id
@@ -87,12 +91,16 @@ struct TodoItem: Identifiable, Codable, Equatable {
         autoDoneFor = try? c.decodeIfPresent(String.self, forKey: .autoDoneFor)
         watchedPR = try? c.decodeIfPresent(String.self, forKey: .watchedPR)
         todoistID = try? c.decodeIfPresent(String.self, forKey: .todoistID)
+        todoistClosePending = (try? c.decodeIfPresent(Bool.self, forKey: .todoistClosePending)) ?? false
     }
 }
 
 /// Every card, in one list: a lane's order is the order its cards have in `items`.
 struct TodoBoard: Codable, Equatable {
     var items: [TodoItem] = []
+    /// The Todoist tasks of cards deleted here: the sync does not bring them back while they stay
+    /// in the filter, and forgets them once they leave it (`mergeTodoist`).
+    var todoistSkipped: Set<String> = []
 
     init(items: [TodoItem] = []) {
         self.items = items
@@ -143,6 +151,7 @@ struct TodoBoard: Codable, Equatable {
     }
 
     mutating func remove(_ id: UUID) {
+        if let task = items.first(where: { $0.id == id })?.todoistID { todoistSkipped.insert(task) }
         items.removeAll { $0.id == id }
     }
 
@@ -219,6 +228,7 @@ struct TodoBoard: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let raw = try c.decodeIfPresent([Lossy].self, forKey: .items) ?? []
         items = raw.compactMap(\.item)
+        todoistSkipped = (try? c.decodeIfPresent(Set<String>.self, forKey: .todoistSkipped)) ?? []
     }
 
     private struct Lossy: Decodable {

@@ -2538,10 +2538,12 @@ final class AppState: ObservableObject {
         var board = todos
         change(&board)
         guard board != todos else { return }
-        let old = todos
+        // What Todoist has to hear, marked on the cards before it is sent (`markTodoist`).
+        let pushes = push && todoistActive ? TodoistSync.pushes(from: todos, to: board) : []
+        board.markTodoist(pushes)
         todos = board
         scheduleSave()
-        if push { pushTodoist(from: old, to: board) }
+        sendTodoist(pushes)
     }
 
     /// `TodoAutoDone.prMerged`: the cards whose PR was merged move to `done` (`finishMerged`).

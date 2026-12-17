@@ -11,7 +11,8 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 ### Added
 - **Todoist sync for the to-do board:** paste a Todoist token and a filter (Settings → General →
   Panels). The filter's tasks show up as cards. Moving a card to Done closes its task, and moving
-  it back reopens it. A new card becomes a task, and renaming a card renames the task.
+  it back reopens it. A new card becomes a task, and renaming a card renames the task. A task you
+  reopen in Todoist takes its card out of Done, and a card you delete stays away.
 - **Support Planchette…** in the Help menu opens the project's Ko-fi page. Planchette stays free
   and open source; this is for anyone who wants to buy the developer a coffee.
 - **Live states for nine more coding agents:** Gemini CLI, Qwen Code, GitHub Copilot CLI, Grok,
