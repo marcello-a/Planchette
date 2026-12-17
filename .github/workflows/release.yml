@@ -218,7 +218,10 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
-    container: swift:6.2-noble
+    # Docker's official swift image, pulled from its ECR Public mirror (same digest):
+    # the hosted runners log in to Docker Hub with a preset account, and when Docker
+    # Hub rejects that login (2026-12-16) the job dies before its first step.
+    container: public.ecr.aws/docker/library/swift:6.2-noble
     steps:
       - uses: actions/checkout@v4
         with:
