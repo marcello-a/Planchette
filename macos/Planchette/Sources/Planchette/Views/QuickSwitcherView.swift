@@ -20,6 +20,8 @@ struct QuickSwitcherView: View {
     /// user never saw — opening the wrong terminal. Closed terminals drop out
     /// (`compactMap`); one created while the switcher is open simply isn't listed.
     @State private var snapshot: [SearchEntry] = []
+    /// The snapshot split and folded once, so a keystroke only compares.
+    @State private var prepared: [PreparedSearchEntry] = []
     @State private var hits: [SearchHit] = []
 
     private var results: [(hit: SearchHit, session: TerminalSession)] {
@@ -35,7 +37,7 @@ struct QuickSwitcherView: View {
                 .focused($fieldFocused)
                 .onSubmit { open(at: highlighted) }
                 .onChange(of: query) {
-                    hits = SearchRanking.rank(query, in: snapshot)
+                    hits = SearchRanking.rank(query, in: prepared)
                     highlighted = 0
                 }
             Divider()
@@ -77,7 +79,8 @@ struct QuickSwitcherView: View {
         .onAppear {
             fieldFocused = true
             snapshot = appState.searchEntries()
-            hits = SearchRanking.rank(query, in: snapshot)
+            prepared = snapshot.map(SearchRanking.prepare)
+            hits = SearchRanking.rank(query, in: prepared)
         }
         .onKeyPress(.downArrow) {
             highlighted = min(highlighted + 1, max(results.count - 1, 0)); return .handled

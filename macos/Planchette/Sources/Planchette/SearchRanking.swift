@@ -27,6 +27,25 @@ struct SearchEntry: Equatable {
     var stateSince = Date.distantPast
 }
 
+/// A field's text as the search reads it: its characters, the same folded, and
+/// where its words are. Built once per field when the search opens.
+struct SearchText {
+    let folded: [Character]
+    let words: [Range<Int>]
+
+    init(_ original: String) {
+        let text = Array(original)
+        folded = text.map(SearchRanking.fold)
+        words = SearchRanking.wordRanges(in: text)
+    }
+}
+
+/// A terminal's entry with every field already a `SearchText`.
+struct PreparedSearchEntry {
+    let entry: SearchEntry
+    let fields: [(SearchField, SearchText)]
+}
+
 /// A place in a terminal's description a search can match.
 enum SearchField: CaseIterable, Hashable {
     case title, project, branch, tag, pullRequest, pullRequestTitle, path, note, task, summary, message, background
@@ -95,6 +114,12 @@ enum SearchRanking {
     /// One character, lowercase and without accents — and always one character, so
     /// an offset in the folded text is an offset in the original (a highlight).
     static func fold(_ character: Character) -> Character {
+        // ASCII needs no Unicode tables — and paths, branches and titles are nearly
+        // all ASCII. `\r\n` is one Character with the ASCII value of `\n`: it is left
+        // as it is, like every other character that is not an uppercase letter.
+        if let ascii = character.asciiValue {
+            return (65...90).contains(ascii) ? Character(Unicode.Scalar(ascii + 32)) : character
+        }
         let lowered = character.lowercased()
         let stripped = lowered.decomposedStringWithCanonicalMapping.unicodeScalars.first.map { Character($0) }
         return stripped ?? character
@@ -119,15 +144,15 @@ enum SearchRanking {
     static func wordRanges(in text: [Character]) -> [Range<Int>] {
         var ranges: [Range<Int>] = []
         var start: Int?
+        var previous = Traits(" ")
         for index in text.indices {
-            let character = text[index]
-            let isWordCharacter = character.isLetter || character.isNumber
-            if !isWordCharacter {
+            let character = Traits(text[index])
+            defer { previous = character }
+            if !character.isWord {
                 if let s = start { ranges.append(s..<index); start = nil }
                 continue
             }
             if let s = start {
-                let previous = text[index - 1]
                 let camel = previous.isLowercase && character.isUppercase
                 let switchesKind = previous.isNumber != character.isNumber
                 if camel || switchesKind {
@@ -140,6 +165,29 @@ enum SearchRanking {
         }
         if let s = start { ranges.append(s..<text.count) }
         return ranges
+    }
+
+    /// What `wordRanges` asks of a character, read once per character — and for ASCII
+    /// without Unicode's property tables, which were most of the cost of a field.
+    struct Traits {
+        let isWord: Bool
+        let isLowercase: Bool
+        let isUppercase: Bool
+        let isNumber: Bool
+
+        init(_ character: Character) {
+            if let ascii = character.asciiValue {
+                isLowercase = (97...122).contains(ascii)
+                isUppercase = (65...90).contains(ascii)
+                isNumber = (48...57).contains(ascii)
+                isWord = isLowercase || isUppercase || isNumber
+            } else {
+                isLowercase = character.isLowercase
+                isUppercase = character.isUppercase
+                isNumber = character.isNumber
+                isWord = character.isLetter || isNumber
+            }
+        }
     }
 
     // MARK: One word in one field
@@ -160,10 +208,15 @@ enum SearchRanking {
     /// The best way `word` is in `text`, if it is. `original` is only used for
     /// word boundaries (camelCase needs the case that folding removes).
     static func find(_ word: [Character], in original: String) -> Found? {
-        let text = Array(original)
-        let folded = fold(original)
+        find(word, in: SearchText(original))
+    }
+
+    /// `find` on a text that was split and folded once — the search folds every
+    /// field when it opens, not again for every word on every keystroke.
+    static func find(_ word: [Character], in prepared: SearchText) -> Found? {
+        let folded = prepared.folded
         guard !word.isEmpty, folded.count >= word.count else { return nil }
-        let words = wordRanges(in: text)
+        let words = prepared.words
 
         // 1. A whole word, 2. the start of one.
         var prefix: Range<Int>?
@@ -233,6 +286,12 @@ enum SearchRanking {
         return result
     }
 
+    /// An entry with its fields split and folded, ready to be searched as often as
+    /// the user types.
+    static func prepare(_ entry: SearchEntry) -> PreparedSearchEntry {
+        PreparedSearchEntry(entry: entry, fields: fields(of: entry).map { ($0.0, SearchText($0.1)) })
+    }
+
     /// The text of a field as the search matched it — what a snippet shows.
     static func text(of field: SearchField, in entry: SearchEntry) -> String {
         fields(of: entry).first { $0.0 == field }?.1 ?? ""
@@ -250,8 +309,13 @@ enum SearchRanking {
 
     /// The score of one entry for a query, or nil when a word is not found in it.
     static func hit(for words: [[Character]], in entry: SearchEntry) -> SearchHit? {
+        hit(for: words, in: prepare(entry))
+    }
+
+    static func hit(for words: [[Character]], in prepared: PreparedSearchEntry) -> SearchHit? {
         guard !words.isEmpty else { return nil }
-        let fields = Self.fields(of: entry)
+        let entry = prepared.entry
+        let fields = prepared.fields
         var total = 0
         var matches: [SearchField: [Range<Int>]] = [:]
         // For each word that is found only where the row shows nothing of it, the
@@ -304,10 +368,15 @@ enum SearchRanking {
 
     /// Best first. Ties go to the more urgent terminal, then the more recent.
     static func rank(_ query: String, in entries: [SearchEntry]) -> [SearchHit] {
+        rank(query, in: entries.map(prepare))
+    }
+
+    static func rank(_ query: String, in prepared: [PreparedSearchEntry]) -> [SearchHit] {
         let words = words(of: query)
+        let entries = prepared.map(\.entry)
         guard !words.isEmpty else { return idle(entries) }
         let byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
-        return entries.compactMap { hit(for: words, in: $0) }.sorted { a, b in
+        return prepared.compactMap { hit(for: words, in: $0) }.sorted { a, b in
             if a.score != b.score { return a.score > b.score }
             let (ea, eb) = (byID[a.id]!, byID[b.id]!)
             if ea.urgency != eb.urgency { return ea.urgency > eb.urgency }

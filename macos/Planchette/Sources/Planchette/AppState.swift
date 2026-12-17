@@ -875,6 +875,8 @@ final class AppState: ObservableObject {
             updateGroup(id) { $0.active = active }
             if !active { markGroupReady(id) }
         }
+        // A parked project is muted (`isMuted`): its questions leave or join the badge now.
+        refreshDockBadge()
     }
 
     func closeGroups(_ ids: [UUID]) {
@@ -957,11 +959,24 @@ final class AppState: ObservableObject {
     private func startBranchPolling() {
         refreshBranches()
         let timer = Timer(timeInterval: Self.branchPollInterval, repeats: true) { _ in
-            Task { @MainActor [weak self] in self?.refreshBranches() }
+            Task { @MainActor [weak self] in self?.branchPollTicked() }
         }
         timer.tolerance = 2
         RunLoop.main.add(timer, forMode: .common)
         branchTimer = timer
+    }
+
+    /// Branch poll ticks elapsed — drives the reduced background rate.
+    private var branchPollTick = 0
+
+    /// In front, every tick; in the background or with every display asleep, every
+    /// fourth (40 s). What changes a branch while you are away is mostly an agent or a
+    /// shell in a terminal, and those already ask on their own: a finished tool call,
+    /// a finished command, the end of a turn and the return to the app all refresh.
+    private func branchPollTicked() {
+        branchPollTick += 1
+        if !pollsAtFullRate && !branchPollTick.isMultiple(of: 4) { return }
+        refreshBranches()
     }
 
     /// One `git branch --show-current` per *distinct* directory, off the main
@@ -1045,7 +1060,14 @@ final class AppState: ObservableObject {
     func gitMayHaveChanged(in id: UUID? = nil, now: Date = Date()) {
         refreshBranches()
         // The app came to the front: every checkout is asked (a PR merged in the
-        // browser shows on the way back), at most once per `eagerGap`.
+        // browser shows on the way back), at most once per `eagerGap` — but not after
+        // a glance elsewhere shorter than that gap while a sweep that answered landed
+        // within the last poll interval: switching between an editor and the app every
+        // few seconds used to cost a `gh` sweep each 15 s on top of the minute poll.
+        // Away longer (merging a PR in the browser takes that), the sweep runs.
+        if id == nil, PullRequests.activationSkipsSweep(
+            lastSweep: lastFullPullRequestSweep, resignedAt: lastResignedActive, now: now,
+            pollInterval: Self.pullRequestPollInterval) { return }
         let key = id.map { "\(sessions[$0]?.currentDirectory ?? "")\u{0}\(branches[$0] ?? "")" } ?? ""
         switch eagerLookups.request(key: key, id: id, now: now) {
         case .askNow:
@@ -1103,6 +1125,11 @@ final class AppState: ObservableObject {
                 self?.gitMayHaveChanged(in: nil)
                 self?.markFrontTerminalSeen()
             }
+        }
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.lastResignedActive = Date() }
         }
     }
 
@@ -1167,6 +1194,9 @@ final class AppState: ObservableObject {
                     previous: self.pullRequests)
                 if !scope.coversAll {
                     for (id, pr) in self.pullRequests where askedNow[id] == nil { result[id] = pr }
+                } else if answers.values.contains(where: { $0 != .failed }) {
+                    // Only a sweep that GitHub answered says the pills are current.
+                    self.lastFullPullRequestSweep = Date()
                 }
                 let now = Date()
                 for (id, answer) in answers {
@@ -1189,6 +1219,11 @@ final class AppState: ObservableObject {
         queuedPullRequestScope = nil
         if pullRequestFlight.end() { refreshPullRequests(queued ?? .all) }
     }
+
+    /// When a sweep of every checkout that GitHub answered last landed, and when the app
+    /// last went to the background (`gitMayHaveChanged`).
+    private var lastFullPullRequestSweep: Date?
+    private var lastResignedActive: Date?
 
     /// One `gh` sweep at a time: each lookup is a network call of up to 20s, so
     /// a slow connection used to stack a fresh sweep on every minute tick.
@@ -1933,11 +1968,15 @@ final class AppState: ObservableObject {
         Set(sessions(in: group).map(\.currentDirectory)).count <= 1
     }
 
-    var waitingCount: Int {
-        sessions.values.filter { $0.state == .waiting && !isMuted($0) }.count
-    }
-    var errorCount: Int {
-        sessions.values.filter { $0.state == .error && !isMuted($0) }.count
+    /// From the menu bar's own counts, so the two can never disagree.
+    var waitingCount: Int { menuBarCounts.waiting }
+    var errorCount: Int { menuBarCounts.errors }
+
+    /// What the menu bar item shows. The item watches these three numbers (`MenuBarStore`), not
+    /// `AppState`: on every redraw it draws a picture of itself again for each display, and that
+    /// cost more than the rest of a title change with 40 terminals.
+    var menuBarCounts: MenuBarCounts {
+        MenuBarCounts.of(sessions.values) { isMuted($0) }
     }
 
     // MARK: Mutations
@@ -2966,8 +3005,16 @@ final class AppState: ObservableObject {
 
     // MARK: Find in a terminal (⌘F)
 
-    /// The find bar of every terminal that has one open, and what it knows.
-    @Published private(set) var finds: [UUID: TerminalFind] = [:]
+    /// The find bar of every terminal that has one open, and what it knows. Kept in
+    /// `findStore`, not published by AppState: the needle changes on every keystroke
+    /// and the count on every answer, and only the bar shows them. Everything else
+    /// reads it when it runs (`focusIfActive`); the end of a search hands the keyboard
+    /// back itself (`focusTerminal`).
+    let findStore = FindStore()
+    private(set) var finds: [UUID: TerminalFind] {
+        get { findStore.finds }
+        set { findStore.finds = newValue }
+    }
     private var findTasks: [UUID: Task<Void, Never>] = [:]
 
     /// Who searches: libghostty looks through its own scrollback, but a durable
@@ -3361,12 +3408,15 @@ final class AppState: ObservableObject {
         // turn that finished, a question, an error. What happened in front of you
         // has been read by definition — and `running` is not a report at all, it
         // is the terminal starting the work you just gave it.
-        let unseen = state.isReport && !isVisible(id)
+        // Asked only when the update below reads it: most hook events (every tool call
+        // of a running turn) change nothing, and the look-up walks the windows' tabs.
+        let stateChanges = sessions[id]?.state != state
+        let unseen = (stateChanges || message != nil) && state.isReport && !isVisible(id)
         // A screen reading that was half confirmed (`ScreenConfirmation`) belongs to the
         // state it was read in: carried into a new state, a turn that just started could
         // end on a single poll of its idle-looking prompt. Terminals that are not read on
         // every tick (in the background, idle and out of sight) made that reachable.
-        if sessions[id]?.state != state { screenConfirmation.forget(id) }
+        if stateChanges { screenConfirmation.forget(id) }
         update(id) {
             let stateChanged = $0.state != state
             if stateChanged {
@@ -3382,9 +3432,10 @@ final class AppState: ObservableObject {
                 if unseen { $0.seen = false }
             }
         }
-        // A new waiting spell may escalate again; badges follow every change.
+        // A new waiting spell may escalate again; badges follow every change (the
+        // count is of states, so an event that kept the state keeps the badge).
         escalatedIDs.remove(id)
-        refreshDockBadge()
+        if stateChanges { refreshDockBadge() }
     }
 
     // MARK: Hook events (from HookServer)
@@ -3748,6 +3799,8 @@ final class AppState: ObservableObject {
             groups[idx].sessionIDs.append(id)
         }
         update(id) { $0.groupID = groupID }
+        // Into or out of a snoozed or parked project: the terminal may count for the badge now.
+        refreshDockBadge()
     }
 
     /// Manual "summarize everything now" from the AI menu.
@@ -3949,7 +4002,12 @@ final class AppState: ObservableObject {
     /// stream of changes cannot postpone the save indefinitely.
     private var saveDebounce = SaveDebounce()
 
-    func saveNow() {
+    /// Writes the workspace. The snapshot is taken here, on the main thread; the
+    /// encoding and the write run on `stateWriter`'s queue, one after another, so a
+    /// long notepad history no longer costs the main thread on every resign. `wait`
+    /// is for quitting: the file must be on disk before the process (and an update's
+    /// swap helper) moves on.
+    func saveNow(wait: Bool = false) {
         // Whatever was pending is being written (or there is nothing to write):
         // the next change starts a fresh wait, and a timer still sleeping would
         // only repeat this write.
@@ -3998,28 +4056,11 @@ final class AppState: ObservableObject {
             jiraEnabled: jiraEnabled,
             jira: jira
         )
-        do {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            let data = try encoder.encode(state)
-            // A save is asked for on every resign and hide, changed or not: the same
-            // bytes are not written again (an atomic write is a new file, a rename
-            // and an fsync) — while the file is still the one written last. One that
-            // was deleted or rewritten by someone else is written again.
-            if let last = lastSavedState, last.data == data,
-               let file = Self.fileIdentity(Self.stateURL.path), file == last.file { return }
-            try data.write(to: Self.stateURL, options: .atomic)
-            lastSavedState = (data, Self.fileIdentity(Self.stateURL.path))
-            // User-only: state carries cwd, titles and Claude session ids.
-            try? FileManager.default.setAttributes(
-                [.posixPermissions: 0o600], ofItemAtPath: Self.stateURL.path)
-        } catch {
-            Log.error("state.save_failed", "save failed: \(error)")
-        }
+        stateWriter.write(state, wait: wait)
     }
 
-    /// The bytes `saveNow` wrote last, and the file it wrote them to (nil: none yet).
-    private var lastSavedState: (data: Data, file: String?)?
+    /// Encodes and writes `state.json` off the main thread.
+    private let stateWriter = StateWriter(url: AppState.stateURL)
 
     /// A file's device, inode, size and modification time: which file this is, and
     /// whether it was written since. Nil when there is none.
@@ -4238,6 +4279,9 @@ final class AppState: ObservableObject {
         // case) and a workspace with projects but no live terminals both reach
         // `startFresh(archiving: nil)`; without this they vanish with no backup.
         // Keeping the file recoverable in state-previous.json is the safety net.
+        // A save still queued is written first: the archive is the latest workspace,
+        // and nothing writes the old one back after the delete.
+        stateWriter.drain()
         if FileManager.default.fileExists(atPath: Self.stateURL.path) {
             let archive = Self.stateURL.deletingLastPathComponent()
                 .appendingPathComponent("state-previous.json")
@@ -4245,7 +4289,7 @@ final class AppState: ObservableObject {
             try? FileManager.default.copyItem(at: Self.stateURL, to: archive)
         }
         try? FileManager.default.removeItem(at: Self.stateURL)
-        lastSavedState = nil
+        stateWriter.forget()
         // Drop stale scrollback dumps so a fresh start shows no old history.
         try? FileManager.default.removeItem(at: Self.scrollbackDir)
         // "Start fresh" means fresh: no durable session from the discarded state
@@ -4308,8 +4352,12 @@ final class AppState: ObservableObject {
             // Stored without the status glyph, so an animated one is not a change
             // (see `TerminalSession.cleanedTitle`).
             let cleaned = TerminalSession.cleanedTitle(title)
-            Task { @MainActor in
-                self?.update(id) { $0.oscTitle = cleaned.isEmpty ? nil : cleaned }
+            let stored: String? = cleaned.isEmpty ? nil : cleaned
+            MainActor.assumeIsolated {
+                // A spinner in the title changes it many times a second, and only its glyph:
+                // that is answered here, without a hop and a compare of the whole session.
+                guard let self, let session = self.sessions[id], session.oscTitle != stored else { return }
+                self.update(id) { $0.oscTitle = stored }
             }
         }
         center.addObserver(forName: .planchetteSurfacePwd, object: nil, queue: .main) { [weak self] note in
@@ -4374,5 +4422,81 @@ final class WindowRegistry {
     func close(_ windowID: UUID) {
         map[windowID]?.window?.close()
         map[windowID] = nil
+    }
+}
+
+/// Encodes and writes the workspace on a serial queue of its own: saves land in
+/// the order they were asked for, and the main thread only builds the snapshot.
+final class StateWriter: @unchecked Sendable {
+    private let url: URL
+    private let queue = DispatchQueue(label: "planchette.state-writer", qos: .utility)
+    /// The bytes written last, and the file they went to (nil: none yet). Only
+    /// touched on `queue`.
+    private var last: (data: Data, file: String?)?
+
+    init(url: URL) { self.url = url }
+
+    func write(_ state: PersistedState, wait: Bool) {
+        if wait {
+            queue.sync { self.writeNow(state) }
+        } else {
+            queue.async { self.writeNow(state) }
+        }
+    }
+
+    /// Returns once every save asked for so far is on disk.
+    func drain() { queue.sync {} }
+
+    /// The file was deleted on purpose: the next save writes, whatever it holds.
+    func forget() { queue.sync { self.last = nil } }
+
+    private func writeNow(_ state: PersistedState) {
+        do {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            let data = try encoder.encode(state)
+            // A save is asked for on every resign and hide, changed or not: the same
+            // bytes are not written again (an atomic write is a new file, a rename
+            // and an fsync) — while the file is still the one written last. One that
+            // was deleted or rewritten by someone else is written again.
+            if let last, last.data == data,
+               let file = AppState.fileIdentity(url.path), file == last.file { return }
+            try data.write(to: url, options: .atomic)
+            last = (data, AppState.fileIdentity(url.path))
+            // User-only: state carries cwd, titles and Claude session ids.
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        } catch {
+            Log.error("state.save_failed", "save failed: \(error)")
+        }
+    }
+}
+
+/// The open find bars (`AppState.finds`), observed by the bars alone.
+final class FindStore: ObservableObject {
+    @Published var finds: [UUID: TerminalFind] = [:]
+}
+
+/// The three numbers of the menu bar item, in urgency order: the same list the menu under it
+/// shows (`menuBarQueue`). A question or an error counts until it is answered; a result only
+/// until you have seen it. Snoozed and parked terminals are left out.
+struct MenuBarCounts: Equatable {
+    var errors = 0
+    var waiting = 0
+    var ready = 0
+
+    var isQuiet: Bool { errors == 0 && waiting == 0 && ready == 0 }
+
+    static func of<S: Sequence>(_ sessions: S, isMuted: (TerminalSession) -> Bool) -> MenuBarCounts
+    where S.Element == TerminalSession {
+        var counts = MenuBarCounts()
+        for session in sessions where !isMuted(session) {
+            switch session.state {
+            case .error: counts.errors += 1
+            case .waiting: counts.waiting += 1
+            case .ready where !session.seen: counts.ready += 1
+            default: break
+            }
+        }
+        return counts
     }
 }

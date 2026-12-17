@@ -61,8 +61,8 @@ groups terminals by project. See [README.md](README.md) and
 
 | File | Responsibility |
 |------|----------------|
-| `PlanchetteApp.swift` | App entry, `AppDelegate`, windows/menus/toolbar, Settings, restore dialog |
-| `AppState.swift` | Single source of truth (`@MainActor`): sessions, groups, windows, attention, persistence, import |
+| `PlanchetteApp.swift` | App entry, `AppDelegate`, windows/menus/toolbar, Settings, restore dialog. The menu bar item watches `MenuBarStore` (the three counts of `AppState.menuBarCounts`, published only on a change), not `AppState` |
+| `AppState.swift` | Single source of truth (`@MainActor`): sessions, groups, windows, attention, persistence, import. `StateWriter` encodes and writes `state.json` on a serial queue (quit waits for it); `FindStore` holds the find bars, observed by the bars alone |
 | `Models.swift` | `TerminalSession`, `SessionGroup`, `WindowModel`, `PersistedState` (all `Codable`, backward-compatible decoding) |
 | `GhosttyRuntime.swift` | libghostty app instance + C-API callbacks (title/pwd/clipboard) |
 | `GhosttySurfaceView.swift` | One PTY-backed terminal surface (`NSView`); `TerminalRegistry` keeps surfaces alive across SwiftUI re-attaches |
@@ -84,7 +84,7 @@ groups terminals by project. See [README.md](README.md) and
 | `Reviews.swift` | The Reviews mode's side effects, as an `AppState` extension: the five-minute `gh` poll, the checkout scan, starting a review terminal (in a checkout or a temporary worktree), sending, the file watch and the clean-up of the worktree. `InboxMode` — which list the right panel shows |
 | `Help.swift` | The Help tab's catalogue: every feature, as `LKey` references to the controls' own strings (ground rule 5) |
 | `Semver.swift`, `Titles.swift`, `Shell.swift`, `Drop.swift`, `Snooze.swift` | Pure helpers (unit-tested) |
-| `SearchRanking.swift` | What the search matches and how it ranks it: `SearchEntry`, the tiers (whole word, start, inside, initials, letters in order), the field weights, the hint line. Pure, unit-tested |
+| `SearchRanking.swift` | What the search matches and how it ranks it: `SearchEntry`, the tiers (whole word, start, inside, initials, letters in order), the field weights, the hint line. `SearchText`/`PreparedSearchEntry`: the fields split and folded once per opening of the search. Pure, unit-tested |
 | `AppShortcuts.swift` | The menu keys and the user's changes to them (Settings → Shortcuts): `ShortcutAction` (every menu item with a key, its default), `KeyCombo`, `ShortcutBook` (the overrides, what is refused and why, and `rewrite`, which `L10n.t` runs so every text names the key that works now), `FixedShortcut` (the keys that are only listed). Persisted as `PersistedState.shortcuts`. Pure, unit-tested; the page is `Views/ShortcutSettings.swift` |
 | `SearchShortcut.swift`, `SearchShortcutMonitor.swift` | The keys that open the search (a modifier tapped twice, or a chord): the value type, the pure `DoubleTapDetector`, and the local event monitor that feeds it |
 | `TerminalFind.swift` | What a terminal's find bar knows (`TerminalFind`) and says. The tmux side of the search is `Durable`'s Search extension: pure argument lists, tested |
@@ -264,6 +264,10 @@ script `hook/planchette-hook` where the helper does not run (`HookInstaller.depl
   or ⌘V and ⌘Z would go to the terminal while you edit the pad.
 - **A text that changes on every keystroke does not live in a `@Published` value.** A keystroke in the
   notepad would redraw the whole window; the text is kept apart and written when the state is saved.
+  The find bar's needle is published, but by `FindStore`, which only the bar observes — not by
+  `AppState`, whose every publish redraws the window, the sidebar and the menus. The menu bar item
+  watches `MenuBarStore` for the same reason: it draws a picture of itself for every display on each
+  redraw, which with 40 terminals cost more than the rest of a title change.
 - **A parked project is filtered exactly like a snoozed one.** `AppState.isMuted`
   is THE filter for anything that counts or announces attention — badge, dock
   count, banner, inbox, notifications panel — and it covers both reasons a
