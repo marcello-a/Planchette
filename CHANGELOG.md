@@ -51,6 +51,9 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
   every five minutes** when you switch apps, instead of every 15 seconds.
 
 ### Fixed
+- **Copy in the right-click menu works in durable terminals.** Text you selected with the mouse
+  belongs to tmux there, so the menu's Copy stayed greyed out. The menu and ⌘C now copy that
+  selection.
 - **The search shows its results again on macOS 27.** The list under the search field had no
   height, so the search looked empty while Return still opened the first hit. The list now has the
   height of its rows, up to the usual limit.
