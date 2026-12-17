@@ -365,10 +365,27 @@ enum L10n {
 
     /// The menu keys the user changed (Settings → Shortcuts), so a text that names a key names
     /// the one that works now. Set by `AppState`; empty while nothing was changed.
-    static var shortcutReplacements: [(from: String, to: String)] = []
+    static var shortcutReplacements: [(from: String, to: String)] = [] {
+        didSet { rewritten.withLock { $0 = (generation: $0.generation + 1, texts: [:]) } }
+    }
+
+    /// Each text that names a key, as rewritten for the current replacements. `t` runs for
+    /// every string of every redraw, and the rewrite walks the text once per replacement.
+    /// The generation moves with every new set of replacements: a rewrite made from the
+    /// old ones while they changed is not kept.
+    private static let rewritten = OSAllocatedUnfairLock<(generation: Int, texts: [String: String])>(
+        initialState: (generation: 0, texts: [:]))
 
     static func t(_ key: LKey) -> String {
-        ShortcutBook.rewrite(lookup(key), replacements: shortcutReplacements)
+        let text = lookup(key)
+        // The generation first: replacements read after it are at least as new.
+        let (generation, cached) = rewritten.withLock { ($0.generation, $0.texts[text]) }
+        let replacements = shortcutReplacements
+        guard !replacements.isEmpty, text.contains("⌘") else { return text }
+        if let cached { return cached }
+        let result = ShortcutBook.rewrite(text, replacements: replacements)
+        rewritten.withLock { if $0.generation == generation { $0.texts[text] = result } }
+        return result
     }
 
     private static func lookup(_ key: LKey) -> String {

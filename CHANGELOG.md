@@ -29,6 +29,22 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 
 ### Changed
 - The examples in Settings → Tabs and in the help use a neutral ticket key (`ABC-1902`).
+- **The search answers each key about 35 times faster.** It lowercased and split every field of
+  every terminal again for each key, through Unicode's tables: about 20 ms per key with 30
+  terminals. Plain ASCII text now skips those tables, and the fields are prepared once when the
+  search opens (about 2 ms): a key costs about 0.5 ms.
+- **Switching to another app costs the main thread less.** The workspace file (`state.json`) and
+  the usage counts are encoded and written in the background.
+- **Fewer redraws and wakeups:** a key in a terminal's find bar redraws only the bar, not the whole
+  window; a sidebar row that changes height no longer redraws the sidebar; a tool call that keeps a
+  terminal's state skips the dock badge and the visibility checks; an animated terminal title that
+  only changes its spinner is dropped earlier. The notepad places its buttons only for the prompts
+  you see, and lays out nothing below them, and colours its folded blocks again only when the text or the folds changed.
+- **Fewer background polls:** the branch poll slows to every 40 seconds while the app is in the
+  background, and switching back to the app after a few seconds away no longer looks up every pull
+  request again when the last full lookup is less than a minute old.
+- **A terminal that printed nothing since its last scrollback snapshot is read in full at most
+  every five minutes** when you switch apps, instead of every 15 seconds.
 
 ### Fixed
 - **The search shows its results again on macOS 27.** The list under the search field had no

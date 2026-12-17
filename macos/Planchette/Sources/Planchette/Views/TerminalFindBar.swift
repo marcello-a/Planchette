@@ -6,11 +6,23 @@ import SwiftUI
 struct TerminalFindBar: View {
     @EnvironmentObject var appState: AppState
     let sessionID: UUID
+
+    var body: some View {
+        FindBarContent(findStore: appState.findStore, sessionID: sessionID)
+    }
+}
+
+/// The bar itself. It observes `appState.findStore`: what it shows changes on every
+/// keystroke, and is published there rather than by all of AppState.
+private struct FindBarContent: View {
+    @EnvironmentObject var appState: AppState
+    @ObservedObject var findStore: FindStore
+    let sessionID: UUID
     @State private var needle = ""
     @FocusState private var focused: Bool
 
     var body: some View {
-        if let find = appState.finds[sessionID] {
+        if let find = findStore.finds[sessionID] {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField(L10n.t(.findPlaceholder), text: $needle)

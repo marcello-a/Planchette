@@ -28,7 +28,8 @@ enum Titles {
     /// have and says nothing. A branch without a ticket is returned unchanged:
     /// there is no meaningful place to cut it.
     static func branchFromTicket(_ branch: String) -> String {
-        guard let range = branch.range(of: #"[A-Z]{2,10}-\d+"#, options: .regularExpression) else {
+        guard let match = ticketPattern.firstMatch(in: branch, range: NSRange(branch.startIndex..., in: branch)),
+              let range = Range(match.range, in: branch) else {
             return branch
         }
         return String(branch[range.lowerBound...])
@@ -249,8 +250,11 @@ enum Titles {
     /// True if a title is just the shell's default prompt (`user@host:~/path`),
     /// which isn't a useful name — an idle terminal showing this is "free".
     static func looksLikeShellPrompt(_ title: String) -> Bool {
-        title.range(of: #"^\S+@\S+[:~/]"#, options: .regularExpression) != nil
+        shellPromptPattern.firstMatch(in: title, range: NSRange(title.startIndex..., in: title)) != nil
     }
+
+    /// Compiled once: every tab name asks, on every redraw.
+    private static let shellPromptPattern = try! NSRegularExpression(pattern: #"^\S+@\S+[:~/]"#)
 }
 
 /// Small text files (a `HEAD`, a worktree's `.git`) read again only when a `stat` says

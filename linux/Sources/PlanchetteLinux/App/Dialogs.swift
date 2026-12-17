@@ -170,6 +170,8 @@ final class QuickSwitcher {
     private var dialog: Widget?
     private var list: Widget?
     private var entries: [SearchEntry] = []
+    /// `entries` split and folded once per opening, so a key only compares.
+    private var prepared: [PreparedSearchEntry] = []
     private var hits: [SearchHit] = []
     private weak var appState: AppState?
 
@@ -185,6 +187,7 @@ final class QuickSwitcher {
     private func open(parent: Widget?) {
         guard let appState else { return }
         entries = appState.searchEntries()
+        prepared = entries.map(SearchRanking.prepare)
         let window = gtk_window_new()!
         let win: UnsafeMutablePointer<GtkWindow> = cast(raw(window))
         dialog = window
@@ -256,7 +259,7 @@ final class QuickSwitcher {
             }
             hits = sorted.map { SearchHit(id: $0.id, score: 0, matches: [:], hint: nil) }
         } else {
-            hits = SearchRanking.rank(query, in: entries)
+            hits = SearchRanking.rank(query, in: prepared)
         }
         while let row = gtk_widget_get_first_child(list) { gtk_list_box_remove(OpaquePointer(list), row) }
         for hit in hits.prefix(50) {

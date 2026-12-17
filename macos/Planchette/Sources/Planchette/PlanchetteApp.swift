@@ -443,7 +443,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         isTerminating = true
         MainActor.assumeIsolated {
-            appState.saveNow()
+            appState.saveNow(wait: true)
             appState.saveScrollbacks(force: true)
             // State is on disk first: the swap helper starts the moment we exit,
             // and the next launch must read the state this run wrote.
@@ -454,7 +454,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated {
-            appState.saveNow()
+            appState.saveNow(wait: true)
             TelemetryService.shared.stop()
         }
         hookServer?.stop()
