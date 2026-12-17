@@ -38,15 +38,15 @@ extension AppState {
         todoistSyncing = true
         let token = todoistToken
         let filter = todoistFilter
+        let fetchedAt = Date()
         let answer = await Self.fetchTodoist(token: token, filter: filter)
         var failure: TodoistError?
         if case .success(let tasks) = answer, todoistActive, todoistFilter == filter {
             var board = todos
-            let (retry, missing) = board.mergeTodoist(tasks)
+            let (retry, missing) = board.mergeTodoist(tasks, fetchedAt: fetchedAt, busy: todoistBusy)
             updateTodos(push: false) { $0 = board }
             for push in retry { await sendTodoist(push, token: token) }
-            // One lookup per card whose task left the filter: done, or no longer mirrored, so the
-            // next poll does not ask again. No answer changes nothing.
+            // The cards whose task is outside the filter, each at most once an hour.
             var states: [String: TodoistTaskState] = [:]
             for id in missing {
                 if let state = await Self.taskState(id, token: token) { states[id] = state }
@@ -64,32 +64,53 @@ extension AppState {
         Task { await syncTodoist() }
     }
 
-    /// The board changed by the user's hand: tell Todoist, in order.
+    /// The board changed by the user's hand: tell Todoist, in order. A close already on its way
+    /// is not sent twice: a recurring task would skip a date.
     func sendTodoist(_ pushes: [TodoistPush]) {
+        let pushes = pushes.filter { push in
+            if case .close(let id) = push { return !todoistBusy.closing.contains(id) }
+            return true
+        }
         guard !pushes.isEmpty else { return }
         let token = todoistToken
         Task { for push in pushes { await sendTodoist(push, token: token) } }
     }
 
+    /// A new token may be another account: the cards let go of the old one's tasks.
+    func todoistTokenChanged() {
+        updateTodos(push: false) { $0.forgetTodoist() }
+        updateTodoistPolling()
+    }
+
     private func sendTodoist(_ push: TodoistPush, token: String) async {
-        guard !token.isEmpty,
-              let (data, response) = try? await todoistSession.data(for: TodoistSync.request(for: push, token: token)),
-              (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) == true
-        else { return Log.error("todoist.push_failed", "\(push)") }
-        // A new card learns its task, so the next poll does not add it a second time. One moved
-        // to done before Todoist answered closes its task now.
-        if case .create(let card, _) = push, let task = TodoistSync.parseTask(data) {
-            var closes = false
-            updateTodos(push: false) { board in
-                board.update(card) { item in
-                    item.todoistID = task.id
-                    item.link = item.link ?? task.url
-                    closes = item.lane == .done
-                    item.todoistClosePending = closes
-                }
-            }
-            if closes { await sendTodoist(.close(task.id), token: token) }
+        switch push {
+        case .close(let id): todoistBusy.closing.insert(id)
+        case .create(let card, _): todoistBusy.creating.insert(card)
+        case .reopen, .rename: break
         }
+        var answer: Data?
+        if !token.isEmpty,
+           let (data, response) = try? await todoistSession.data(for: TodoistSync.request(for: push, token: token)),
+           (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) == true {
+            answer = data
+        }
+        switch push {
+        case .close(let id):
+            todoistBusy.closing.remove(id)
+            // Confirmed: no retry, and an open task in a later answer is a reopen (or a
+            // recurring task's next date). Failed: the next poll sends it again.
+            if answer != nil { updateTodos(push: false) { $0.todoistClosed(id, at: Date()) } }
+        case .create(let card, _):
+            todoistBusy.creating.remove(card)
+            // A new card learns its task, so the next poll does not add it a second time.
+            if let data = answer, let task = TodoistSync.parseTask(data) {
+                var closes = false
+                updateTodos(push: false) { closes = $0.todoistCreated(card: card, task: task) }
+                if closes { sendTodoist([.close(task.id)]) }
+            }
+        case .reopen, .rename: break
+        }
+        if answer == nil { Log.error("todoist.push_failed", "\(push)") }
     }
 
     nonisolated static func fetchTodoist(token: String, filter: String) async -> Result<[TodoistTask], TodoistError> {

@@ -2,8 +2,21 @@ import XCTest
 @testable import Planchette
 
 final class TodoistSyncTests: XCTestCase {
+    private let t0 = Date(timeIntervalSince1970: 1_000_000)
+
     private func task(_ id: String, _ content: String) -> TodoistTask {
         TodoistTask(id: id, content: content, description: "")
+    }
+
+    /// One poll: fetched at `at` (and merged right after it).
+    @discardableResult
+    private func poll(_ board: inout TodoBoard, _ tasks: [TodoistTask], at: TimeInterval = 0,
+                      busy: TodoistBusy = TodoistBusy()) -> (retry: [TodoistPush], missing: [String]) {
+        board.mergeTodoist(tasks, fetchedAt: t0.addingTimeInterval(at), busy: busy, now: t0.addingTimeInterval(at + 1))
+    }
+
+    private func card(_ board: TodoBoard, _ text: String) -> TodoItem? {
+        board.items.first { $0.text == text }
     }
 
     func testMergeAddsRenamesAdoptsAndReportsMissing() {
@@ -11,70 +24,118 @@ final class TodoistSyncTests: XCTestCase {
         board.add("Local card")
         board.add("Gone card")
         board.update(board.items[1].id) { $0.todoistID = "9" }
-        let (retry, missing) = board.mergeTodoist([task("1", "New task"), task("2", "Local card")])
+        let (retry, missing) = poll(&board, [task("1", "New task"), task("2", "Local card")])
         XCTAssertEqual(retry, [])
         XCTAssertEqual(missing, ["9"])
         XCTAssertEqual(board.items.count, 3)
-        XCTAssertEqual(board.items[0].todoistID, "2")
-        XCTAssertEqual(board.items[2].todoistID, "1")
-        XCTAssertEqual(board.items[2].link, "https://app.todoist.com/app/task/1")
+        XCTAssertEqual(card(board, "Local card")?.todoistID, "2")
+        XCTAssertEqual(card(board, "New task")?.todoistID, "1")
+        XCTAssertEqual(card(board, "New task")?.link, "https://app.todoist.com/app/task/1")
 
-        _ = board.mergeTodoist([task("1", "Renamed"), task("2", "Local card"), task("9", "Gone card")])
-        XCTAssertEqual(board.items[2].text, "Renamed")
+        poll(&board, [task("1", "Renamed"), task("2", "Local card"), task("9", "Gone card")])
+        XCTAssertNotNil(card(board, "Renamed"))
         XCTAssertEqual(board.items.count, 3)
     }
 
-    func testOnlyOurOwnUnconfirmedCloseIsSentAgain() {
+    func testAFailedCloseIsSentAgainButNeverOneInFlight() {
         var board = TodoBoard()
-        board.add("A")
-        board.update(board.items[0].id) { $0.todoistID = "1" }
-        board.move(board.items[0].id, to: .done)
+        poll(&board, [task("1", "A")])
+        let id = board.items[0].id
+        board.move(id, to: .done)
         board.markTodoist([.close("1")])
-        XCTAssertEqual(board.mergeTodoist([task("1", "A")]).retry, [.close("1")], "our close did not arrive yet")
+        XCTAssertEqual(poll(&board, [task("1", "A")], at: 10, busy: TodoistBusy(closing: ["1"])).retry, [],
+                       "the close is still on its way: a second one would skip a recurring task's date")
+        XCTAssertEqual(poll(&board, [task("1", "A")], at: 20).retry, [.close("1")], "it failed: again")
+        XCTAssertEqual(board.items[0].lane, .done)
+    }
+
+    func testAConfirmedCloseIsNeverSentAgainAndAnOpenTaskLaterIsAReopen() {
+        var board = TodoBoard()
+        poll(&board, [task("1", "Standup")])
+        let id = board.items[0].id
+        board.move(id, to: .done)
+        board.markTodoist([.close("1")])
+        board.todoistClosed("1", at: t0.addingTimeInterval(100))
+        XCTAssertFalse(board.items[0].todoistClosePending)
+
+        XCTAssertEqual(poll(&board, [task("1", "Standup")], at: 50).retry, [],
+                       "fetched before Todoist confirmed the close: stale, nothing sent")
         XCTAssertEqual(board.items[0].lane, .done)
 
-        _ = board.mergeTodoist([])
-        XCTAssertFalse(board.items[0].todoistClosePending, "the task left the filter: Todoist took the close")
-        XCTAssertEqual(board.mergeTodoist([task("1", "A")]).retry, [], "reopened in Todoist")
-        XCTAssertEqual(board.items[0].lane, .queued, "and the card follows it out of done")
+        // A recurring task's next date, or a reopen in Todoist (also one made while the app was closed).
+        XCTAssertEqual(poll(&board, [task("1", "Standup")], at: 200).retry, [], "never closed again")
+        XCTAssertEqual(board.items[0].lane, .queued, "the card follows the open task")
         XCTAssertNil(board.items[0].doneAt)
+        XCTAssertNil(board.items[0].todoistClosedAt)
     }
 
     func testANewTaskIsNeverTakenForADoneCardWithTheSameTitle() {
         var board = TodoBoard()
         board.add("Review PR")
         board.move(board.items[0].id, to: .done)
-        let (retry, _) = board.mergeTodoist([task("5", "Review PR")])
-        XCTAssertEqual(retry, [], "nothing is closed")
+        XCTAssertEqual(poll(&board, [task("5", "Review PR")]).retry, [], "nothing is closed")
         XCTAssertNil(board.items[0].todoistID, "the old done card stays local")
         XCTAssertEqual(board.items.count, 2)
         XCTAssertEqual(board.items[1].todoistID, "5")
         XCTAssertEqual(board.items[1].lane, .queued)
     }
 
+    func testADoneCardWhoseCreateIsInFlightIsNotDuplicated() {
+        var board = TodoBoard()
+        let typed = board.add("Fresh")!
+        board.move(typed.id, to: .done)
+        let busy = TodoistBusy(creating: [typed.id])
+        XCTAssertEqual(poll(&board, [task("7", "Fresh")], busy: busy).retry, [])
+        XCTAssertEqual(board.items.count, 1, "the poll saw the task before the create's answer")
+        XCTAssertEqual(board.items[0].todoistID, "7")
+        XCTAssertTrue(board.items[0].todoistClosePending, "its close is due")
+        XCTAssertEqual(poll(&board, [task("7", "Fresh")], at: 5, busy: busy).retry, [],
+                       "not from the poll while the create is on its way")
+        XCTAssertTrue(board.todoistCreated(card: typed.id, task: task("7", "Fresh")), "the create's answer closes it")
+    }
+
     func testADeletedCardStaysAwayUntilItsTaskLeavesTheFilter() {
         var board = TodoBoard()
-        _ = board.mergeTodoist([task("1", "A")])
+        poll(&board, [task("1", "A")])
         board.remove(board.items[0].id)
-        _ = board.mergeTodoist([task("1", "A")])
+        poll(&board, [task("1", "A")])
         XCTAssertTrue(board.items.isEmpty, "not brought back")
-        _ = board.mergeTodoist([])
+        poll(&board, [])
         XCTAssertTrue(board.todoistSkipped.isEmpty, "forgotten once it left the filter")
-        _ = board.mergeTodoist([task("1", "A")])
+        poll(&board, [task("1", "A")])
         XCTAssertEqual(board.items.count, 1, "a task that comes back later is a card again")
     }
 
-    func testATaskThatLeftTheFilterIsSettledOnce() {
+    func testACardDeletedBeforeItsCreateAnswerLeavesItsTaskSkipped() {
         var board = TodoBoard()
-        _ = board.mergeTodoist([task("1", "Finished"), task("2", "Moved away"), task("3", "Unknown")])
-        let (_, missing) = board.mergeTodoist([])
-        XCTAssertEqual(Set(missing), ["1", "2", "3"])
-        board.settleTodoist(["1": .finished, "2": .open])
-        func card(_ text: String) -> TodoItem? { board.items.first { $0.text == text } }
-        XCTAssertEqual(card("Finished")?.lane, .done)
-        XCTAssertNil(card("Moved away")?.todoistID, "still open elsewhere: no longer mirrored")
-        XCTAssertEqual(card("Moved away")?.lane, .queued)
-        XCTAssertEqual(board.mergeTodoist([]).missing, ["3"], "only the one without an answer is asked again")
+        let typed = board.add("Gone")!
+        board.remove(typed.id)
+        XCTAssertFalse(board.todoistCreated(card: typed.id, task: task("3", "Gone")))
+        poll(&board, [task("3", "Gone")])
+        XCTAssertTrue(board.items.isEmpty)
+    }
+
+    func testClearDoneKeepsAnUnconfirmedCloseGoing() {
+        var old = TodoBoard()
+        poll(&old, [task("1", "A"), task("2", "B")])
+        for item in old.items { old.move(item.id, to: .done) }
+        old.markTodoist([.close("1")])
+        var new = old
+        new.clearDone()
+        XCTAssertEqual(TodoistSync.pushes(from: old, to: new), [.close("1")], "sent again; B had no close pending")
+        XCTAssertEqual(new.todoistSkipped, ["1"], "and the open task does not come back meanwhile")
+    }
+
+    func testATaskOutsideTheFilterIsAskedAboutAtMostHourly() {
+        var board = TodoBoard()
+        poll(&board, [task("1", "Finished"), task("2", "Typed here"), task("3", "Unknown")])
+        XCTAssertEqual(Set(poll(&board, [], at: 10).missing), ["1", "2", "3"])
+        board.settleTodoist(["1": .finished, "2": .open], now: t0.addingTimeInterval(20))
+        XCTAssertEqual(card(board, "Finished")?.lane, .done)
+        XCTAssertEqual(card(board, "Typed here")?.todoistID, "2", "an open task keeps its link")
+        XCTAssertEqual(card(board, "Typed here")?.lane, .queued)
+        XCTAssertEqual(poll(&board, [], at: 30).missing, ["3"], "the open one waits an hour, no answer asks again")
+        XCTAssertEqual(Set(poll(&board, [], at: 20 + TodoistSync.lookupInterval).missing), ["2", "3"])
 
         XCTAssertEqual(TodoistTaskState.of(status: 404, data: Data()), .finished)
         XCTAssertEqual(TodoistTaskState.of(status: 200, data: Data(#"{"id":"1","content":"x","checked":true}"#.utf8)), .finished)
@@ -83,14 +144,30 @@ final class TodoistSyncTests: XCTestCase {
         XCTAssertNil(TodoistTaskState.of(status: 200, data: Data("<html>".utf8)))
     }
 
+    func testANewTokenForgetsEveryTask() {
+        var board = TodoBoard()
+        poll(&board, [task("1", "A"), task("2", "B")])
+        board.markTodoist([.close("1")])
+        board.remove(board.items[1].id)
+        board.forgetTodoist()
+        XCTAssertTrue(board.items.allSatisfy { $0.todoistID == nil && !$0.todoistClosePending })
+        XCTAssertTrue(board.todoistSkipped.isEmpty)
+        XCTAssertTrue(poll(&board, []).missing.isEmpty, "nothing to look up under the new account")
+    }
+
     func testTheSyncStateSurvivesASave() throws {
         var board = TodoBoard()
-        _ = board.mergeTodoist([task("1", "A"), task("2", "B")])
+        poll(&board, [task("1", "A"), task("2", "B"), task("3", "C")])
         board.markTodoist([.close("1")])
+        board.todoistClosed("1", at: t0)
+        board.markTodoist([.close("3")])
+        board.settleTodoist(["3": .open], now: t0)
         board.remove(board.items[1].id)
         let copy = try JSONDecoder().decode(TodoBoard.self, from: JSONEncoder().encode(board))
         XCTAssertEqual(copy, board)
-        XCTAssertTrue(copy.items[0].todoistClosePending)
+        XCTAssertEqual(copy.items[0].todoistClosedAt, t0)
+        XCTAssertTrue(copy.items[1].todoistClosePending)
+        XCTAssertEqual(copy.items[1].todoistLookedUpAt, t0)
         XCTAssertEqual(copy.todoistSkipped, ["2"])
     }
 

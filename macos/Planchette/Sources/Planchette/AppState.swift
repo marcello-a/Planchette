@@ -57,6 +57,8 @@ final class AppState: ObservableObject {
     }
     @Published var todoistSyncing = false
     var todoistFlight = SingleFlight()
+    /// The Todoist requests on their way (`TodoistBusy`); not persisted.
+    var todoistBusy = TodoistBusy()
     var todoistTimer: Timer?
     /// Settings → General → Panels: the dev-server port chips. Off skips the listening-socket sweep and the
     /// scrollback search for announced URLs, which a machine full of non-HTTP listeners (port-forwards,

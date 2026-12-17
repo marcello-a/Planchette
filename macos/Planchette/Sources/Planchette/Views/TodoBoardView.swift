@@ -514,8 +514,9 @@ struct TodoistSettings: View {
     }
 
     private func saveToken() {
-        guard token != appState.todoistToken else { return }
+        let old = appState.todoistToken
+        guard token != old else { return }
         Keychain.write(token, service: TodoistSync.keychainService, account: TodoistSync.keychainAccount)
-        appState.updateTodoistPolling()
+        if old.isEmpty { appState.updateTodoistPolling() } else { appState.todoistTokenChanged() }
     }
 }

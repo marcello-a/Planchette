@@ -64,10 +64,15 @@ struct TodoItem: Identifiable, Codable, Equatable {
     var watchedPR: String?
     /// The Todoist task the card mirrors (`TodoistSync`).
     var todoistID: String?
-    /// The card went to `done` here and Todoist may not know yet: the close is sent again until
-    /// the task leaves the filter. Without it, an open task under a done card was reopened in
-    /// Todoist, and the card follows it out of `done`.
+    /// The card went to `done` here and Todoist has not confirmed the close yet: a close that
+    /// failed is sent again (`mergeTodoist`).
     var todoistClosePending = false
+    /// When Todoist confirmed the board's close. An open task under the done card in an answer
+    /// fetched after it was reopened in Todoist (or is a recurring task's next date); one fetched
+    /// before it is stale.
+    var todoistClosedAt: Date?
+    /// When Todoist last said the task is open but outside the filter: asked again after an hour.
+    var todoistLookedUpAt: Date?
 
     init(id: UUID = UUID(), text: String, lane: TodoLane = .queued, createdAt: Date = Date()) {
         self.id = id
@@ -92,6 +97,8 @@ struct TodoItem: Identifiable, Codable, Equatable {
         watchedPR = try? c.decodeIfPresent(String.self, forKey: .watchedPR)
         todoistID = try? c.decodeIfPresent(String.self, forKey: .todoistID)
         todoistClosePending = (try? c.decodeIfPresent(Bool.self, forKey: .todoistClosePending)) ?? false
+        todoistClosedAt = try? c.decodeIfPresent(Date.self, forKey: .todoistClosedAt)
+        todoistLookedUpAt = try? c.decodeIfPresent(Date.self, forKey: .todoistLookedUpAt)
     }
 }
 
@@ -156,6 +163,11 @@ struct TodoBoard: Codable, Equatable {
     }
 
     mutating func clearDone() {
+        // A close Todoist has not confirmed is sent again (`TodoistSync.pushes`); until then the
+        // open task must not come back as a new card.
+        for item in items where item.lane == .done && item.todoistClosePending {
+            if let task = item.todoistID { todoistSkipped.insert(task) }
+        }
         items.removeAll { $0.lane == .done }
     }
 

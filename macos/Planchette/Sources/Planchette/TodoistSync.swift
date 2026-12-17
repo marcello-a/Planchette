@@ -108,8 +108,16 @@ enum TodoistSync {
             if was.lane == .done, card.lane != .done { pushes.append(.reopen(id)) }
             if was.text != card.text { pushes.append(.rename(id, content: card.text)) }
         }
+        // A card removed before Todoist confirmed its close: the close still has to arrive.
+        let after = Set(new.items.map(\.id))
+        for card in old.items where !after.contains(card.id) && card.todoistClosePending {
+            if let id = card.todoistID { pushes.append(.close(id)) }
+        }
         return pushes
     }
+
+    /// A task is asked about again an hour after Todoist said it is open outside the filter.
+    static let lookupInterval: TimeInterval = 3600
 }
 
 /// What Todoist says about one task that left the filter.
@@ -127,30 +135,37 @@ enum TodoistTaskState: Equatable {
     }
 }
 
+/// The requests still on their way, which a poll must not answer for: a close in flight is not
+/// sent again, a card whose create is in flight is matched by its title even in `done`.
+struct TodoistBusy: Equatable {
+    var closing: Set<String> = []
+    var creating: Set<UUID> = []
+}
+
 extension TodoBoard {
-    /// Todoist's answer for the filter into the board. New tasks queue up, renamed ones are
-    /// renamed, a task reopened in Todoist takes its card out of `done`. Returns what Todoist
-    /// still has to hear (a close of ours it has not taken yet) and the open cards whose task
-    /// left the filter, for the caller to look up (`TodoistTaskState`).
-    mutating func mergeTodoist(_ tasks: [TodoistTask], now: Date = Date()) -> (retry: [TodoistPush], missing: [String]) {
+    /// Todoist's answer for the filter, fetched at `fetchedAt`, into the board. New tasks queue
+    /// up, renamed ones are renamed, a task open again under a done card takes the card out of
+    /// `done`. Returns the closes to send again (they failed) and the open cards whose task is
+    /// outside the filter and due for a lookup (`TodoistTaskState`).
+    mutating func mergeTodoist(_ tasks: [TodoistTask], fetchedAt: Date, busy: TodoistBusy = TodoistBusy(),
+                               now: Date = Date()) -> (retry: [TodoistPush], missing: [String]) {
         let seen = Set(tasks.map(\.id))
         // A deleted card's task stays away while it is in the filter; once it leaves, it is forgotten.
         todoistSkipped.formIntersection(seen)
-        // A close Todoist has taken: the task left the filter.
-        for index in items.indices where items[index].todoistClosePending {
-            if let id = items[index].todoistID, !seen.contains(id) { items[index].todoistClosePending = false }
-        }
         let synced = Dictionary(items.compactMap { item in item.todoistID.map { ($0, item) } },
                                 uniquingKeysWith: { a, _ in a })
         var retry: [TodoistPush] = []
         for task in tasks where !todoistSkipped.contains(task.id) {
             guard let text = Self.cleaned(task.content) else { continue }
-            // A card typed here whose create is still in flight, or one from before the sync. Never
-            // a done card: an old title that matches says nothing about a task made since.
-            if synced[task.id] == nil,
-               let local = items.firstIndex(where: { $0.todoistID == nil && $0.lane != .done && $0.text == text }) {
+            // A card typed here whose create is still in flight, or one from before the sync. A
+            // done card only while its own create is in flight: an old title that matches says
+            // nothing about a task made since.
+            if synced[task.id] == nil, let local = items.firstIndex(where: {
+                $0.todoistID == nil && $0.text == text && ($0.lane != .done || busy.creating.contains($0.id))
+            }) {
                 items[local].todoistID = task.id
                 items[local].link = items[local].link ?? task.url
+                if items[local].lane == .done { items[local].todoistClosePending = true }
                 continue
             }
             guard let card = synced[task.id] else {
@@ -163,25 +178,35 @@ extension TodoBoard {
             }
             if card.lane == .done {
                 if card.todoistClosePending {
-                    retry.append(.close(task.id))
+                    if !busy.closing.contains(task.id), !busy.creating.contains(card.id) {
+                        retry.append(.close(task.id))
+                    }
                     continue
                 }
+                // Fetched before Todoist confirmed the close: stale.
+                if let closed = card.todoistClosedAt, fetchedAt < closed { continue }
+                // Reopened in Todoist, or a recurring task's next date: the card follows it.
                 move(card.id, to: .queued, now: now)
+                update(card.id) { $0.todoistClosedAt = nil }
             }
             if card.text != text { update(card.id) { $0.text = text } }
         }
-        let missing = items.filter { $0.lane != .done }.compactMap(\.todoistID).filter { !seen.contains($0) }
+        let missing = items.filter { item in
+            guard item.lane != .done, let id = item.todoistID, !seen.contains(id) else { return false }
+            return item.todoistLookedUpAt.map { now.timeIntervalSince($0) >= TodoistSync.lookupInterval } ?? true
+        }.compactMap(\.todoistID)
         return (retry, missing)
     }
 
-    /// The answers about the tasks that left the filter: a finished task's card moves to `done`,
-    /// an open one's card stops mirroring it, so it is looked up once and not on every poll.
+    /// The answers about tasks outside the filter: a finished task's card moves to `done`; an
+    /// open one keeps its link (a card typed here makes a task the filter may never hold) and is
+    /// asked about again in an hour. No answer changes nothing.
     mutating func settleTodoist(_ states: [String: TodoistTaskState], now: Date = Date()) {
         for item in items where item.lane != .done {
             guard let id = item.todoistID, let state = states[id] else { continue }
             switch state {
             case .finished: move(item.id, to: .done, now: now)
-            case .open: update(item.id) { $0.todoistID = nil }
+            case .open: update(item.id) { $0.todoistLookedUpAt = now }
             }
         }
     }
@@ -194,9 +219,43 @@ extension TodoBoard {
                 let closing = if case .close = push { true } else { false }
                 for index in items.indices where items[index].todoistID == task {
                     items[index].todoistClosePending = closing
+                    items[index].todoistClosedAt = nil
                 }
             case .create, .rename: break
             }
         }
+    }
+
+    /// Todoist confirmed the board's close of `task`.
+    mutating func todoistClosed(_ task: String, at time: Date) {
+        for index in items.indices where items[index].todoistID == task && items[index].todoistClosePending {
+            items[index].todoistClosePending = false
+            items[index].todoistClosedAt = time
+        }
+    }
+
+    /// Todoist made the task for a card typed here. Whether its close is due now (the card went
+    /// to `done` meanwhile). A card deleted meanwhile leaves its task skipped instead.
+    mutating func todoistCreated(card: UUID, task: TodoistTask) -> Bool {
+        guard let index = items.firstIndex(where: { $0.id == card }) else {
+            todoistSkipped.insert(task.id)
+            return false
+        }
+        items[index].todoistID = task.id
+        items[index].link = items[index].link ?? task.url
+        let closes = items[index].lane == .done
+        if closes { items[index].todoistClosePending = true }
+        return closes
+    }
+
+    /// Another token may be another account: no card keeps a task of the old one.
+    mutating func forgetTodoist() {
+        for index in items.indices {
+            items[index].todoistID = nil
+            items[index].todoistClosePending = false
+            items[index].todoistClosedAt = nil
+            items[index].todoistLookedUpAt = nil
+        }
+        todoistSkipped = []
     }
 }
