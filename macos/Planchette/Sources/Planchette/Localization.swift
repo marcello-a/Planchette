@@ -365,10 +365,27 @@ enum L10n {
 
     /// The menu keys the user changed (Settings → Shortcuts), so a text that names a key names
     /// the one that works now. Set by `AppState`; empty while nothing was changed.
-    static var shortcutReplacements: [(from: String, to: String)] = []
+    static var shortcutReplacements: [(from: String, to: String)] = [] {
+        didSet { rewritten.withLock { $0 = (generation: $0.generation + 1, texts: [:]) } }
+    }
+
+    /// Each text that names a key, as rewritten for the current replacements. `t` runs for
+    /// every string of every redraw, and the rewrite walks the text once per replacement.
+    /// The generation moves with every new set of replacements: a rewrite made from the
+    /// old ones while they changed is not kept.
+    private static let rewritten = OSAllocatedUnfairLock<(generation: Int, texts: [String: String])>(
+        initialState: (generation: 0, texts: [:]))
 
     static func t(_ key: LKey) -> String {
-        ShortcutBook.rewrite(lookup(key), replacements: shortcutReplacements)
+        let text = lookup(key)
+        // The generation first: replacements read after it are at least as new.
+        let (generation, cached) = rewritten.withLock { ($0.generation, $0.texts[text]) }
+        let replacements = shortcutReplacements
+        guard !replacements.isEmpty, text.contains("⌘") else { return text }
+        if let cached { return cached }
+        let result = ShortcutBook.rewrite(text, replacements: replacements)
+        rewritten.withLock { if $0.generation == generation { $0.texts[text] = result } }
+        return result
     }
 
     private static func lookup(_ key: LKey) -> String {
@@ -486,7 +503,7 @@ enum L10n {
         .tabNameFirstPrompt: "First prompt",
         .tabNameFirstPromptHelp: "The assignment that opened the session. It stays when the conversation moves on.",
         .tabNameTicket: "Ticket and last prompt",
-        .tabNameTicketHelp: "The ticket of the checkout's branch and your last prompt, like NIE-1902 · Add the switch.",
+        .tabNameTicketHelp: "The ticket of the checkout's branch and your last prompt, like ABC-1902 · Add the switch.",
         .tabShowsSection: "On the tab",
         .tabShowPath: "Folder",
         .tabShowPathHelp: "The last two folders of the terminal's working directory, next to the name.",
@@ -670,7 +687,7 @@ enum L10n {
         .detailBackgroundTasks: "Background agents and shells", .detailBackgroundTasksHelp: "A small terminal symbol under the state icon while Claude runs agents or shells in the background. With more than one, a number shows how many.", .backgroundTasksTooltip: "Running in the background:", .backgroundShell: "Shell", .backgroundAgent: "Agent", .backgroundTasksMore: "… and %d more",
         // Reviews
         .reviewsPanel: "Reviews",
-        .reviewsPanelHelp: "Show the pull requests that wait for your review",
+        .reviewsPanelHelp: "Show the Reviews panel on the right",
         .reviewsRefresh: "Check GitHub now",
         .reviewsCheckedAt: "Checked at %@",
         .reviewsOnlyMine: "Only mine",
@@ -1030,7 +1047,7 @@ enum L10n {
         .tabNameFirstPrompt: "Erster Prompt",
         .tabNameFirstPromptHelp: "Die Aufgabe, mit der die Sitzung begann. Sie bleibt, wenn die Unterhaltung weiterzieht.",
         .tabNameTicket: "Ticket und letzter Prompt",
-        .tabNameTicketHelp: "Das Ticket des Branches im Checkout und dein letzter Prompt, etwa NIE-1902 · Add the switch.",
+        .tabNameTicketHelp: "Das Ticket des Branches im Checkout und dein letzter Prompt, etwa ABC-1902 · Add the switch.",
         .tabShowsSection: "Auf dem Tab",
         .tabShowPath: "Ordner",
         .tabShowPathHelp: "Die letzten zwei Ordner des Arbeitsverzeichnisses des Terminals, neben dem Namen.",
@@ -1214,7 +1231,7 @@ enum L10n {
         .detailBackgroundTasks: "Hintergrund-Agents und -Shells", .detailBackgroundTasksHelp: "Ein kleines Terminal-Symbol unter dem Status-Symbol, solange Claude Agents oder Shells im Hintergrund laufen lässt. Bei mehr als einem zeigt eine Zahl, wie viele es sind.", .backgroundTasksTooltip: "Läuft im Hintergrund:", .backgroundShell: "Shell", .backgroundAgent: "Agent", .backgroundTasksMore: "… und %d weitere",
         // Reviews
         .reviewsPanel: "Reviews",
-        .reviewsPanelHelp: "Pull Requests zeigen, die auf dein Review warten",
+        .reviewsPanelHelp: "Reviews-Sidebar rechts anzeigen",
         .reviewsRefresh: "Jetzt bei GitHub nachsehen",
         .reviewsCheckedAt: "Geprüft um %@",
         .reviewsOnlyMine: "Nur meine",
@@ -1574,7 +1591,7 @@ enum L10n {
         .tabNameFirstPrompt: "Premier prompt",
         .tabNameFirstPromptHelp: "La mission qui a ouvert la session. Elle reste quand la conversation avance.",
         .tabNameTicket: "Ticket et dernier prompt",
-        .tabNameTicketHelp: "Le ticket de la branche du checkout et votre dernier prompt, comme NIE-1902 · Add the switch.",
+        .tabNameTicketHelp: "Le ticket de la branche du checkout et votre dernier prompt, comme ABC-1902 · Add the switch.",
         .tabShowsSection: "Sur l'onglet",
         .tabShowPath: "Dossier",
         .tabShowPathHelp: "Les deux derniers dossiers du répertoire de travail du terminal, à côté du nom.",
@@ -1758,7 +1775,7 @@ enum L10n {
         .detailBackgroundTasks: "Agents et shells en arrière-plan", .detailBackgroundTasksHelp: "Un petit symbole de terminal sous l’icône d’état tant que Claude exécute des agents ou des shells en arrière-plan. À partir de deux, un nombre indique combien il y en a.", .backgroundTasksTooltip: "S’exécute en arrière-plan :", .backgroundShell: "Shell", .backgroundAgent: "Agent", .backgroundTasksMore: "… et %d de plus",
         // Reviews
         .reviewsPanel: "Revues",
-        .reviewsPanelHelp: "Afficher les pull requests qui attendent votre revue",
+        .reviewsPanelHelp: "Afficher le panneau Revues à droite",
         .reviewsRefresh: "Vérifier GitHub maintenant",
         .reviewsCheckedAt: "Vérifié à %@",
         .reviewsOnlyMine: "Les miennes seulement",
@@ -2118,7 +2135,7 @@ enum L10n {
         .tabNameFirstPrompt: "Primer prompt",
         .tabNameFirstPromptHelp: "El encargo que abrió la sesión. Se mantiene cuando la conversación avanza.",
         .tabNameTicket: "Ticket y último prompt",
-        .tabNameTicketHelp: "El ticket de la rama del checkout y tu último prompt, como NIE-1902 · Add the switch.",
+        .tabNameTicketHelp: "El ticket de la rama del checkout y tu último prompt, como ABC-1902 · Add the switch.",
         .tabShowsSection: "En la pestaña",
         .tabShowPath: "Carpeta",
         .tabShowPathHelp: "Las dos últimas carpetas del directorio de trabajo de la terminal, junto al nombre.",
@@ -2302,7 +2319,7 @@ enum L10n {
         .detailBackgroundTasks: "Agentes y shells en segundo plano", .detailBackgroundTasksHelp: "Un pequeño símbolo de terminal bajo el icono de estado mientras Claude ejecuta agentes o shells en segundo plano. Con más de uno, un número indica cuántos hay.", .backgroundTasksTooltip: "Se ejecuta en segundo plano:", .backgroundShell: "Shell", .backgroundAgent: "Agente", .backgroundTasksMore: "… y %d más",
         // Reviews
         .reviewsPanel: "Revisiones",
-        .reviewsPanelHelp: "Mostrar los pull requests que esperan tu revisión",
+        .reviewsPanelHelp: "Mostrar el panel Revisiones a la derecha",
         .reviewsRefresh: "Consultar GitHub ahora",
         .reviewsCheckedAt: "Consultado a las %@",
         .reviewsOnlyMine: "Solo las mías",
@@ -2662,7 +2679,7 @@ enum L10n {
         .tabNameFirstPrompt: "Primo prompt",
         .tabNameFirstPromptHelp: "L'incarico che ha aperto la sessione. Resta quando la conversazione va avanti.",
         .tabNameTicket: "Ticket e ultimo prompt",
-        .tabNameTicketHelp: "Il ticket del branch del checkout e il tuo ultimo prompt, come NIE-1902 · Add the switch.",
+        .tabNameTicketHelp: "Il ticket del branch del checkout e il tuo ultimo prompt, come ABC-1902 · Add the switch.",
         .tabShowsSection: "Sulla scheda",
         .tabShowPath: "Cartella",
         .tabShowPathHelp: "Le ultime due cartelle della directory di lavoro del terminale, accanto al nome.",
@@ -2846,7 +2863,7 @@ enum L10n {
         .detailBackgroundTasks: "Agenti e shell in background", .detailBackgroundTasksHelp: "Un piccolo simbolo di terminale sotto l’icona di stato mentre Claude esegue agenti o shell in background. Con più di uno, un numero indica quanti sono.", .backgroundTasksTooltip: "In esecuzione in background:", .backgroundShell: "Shell", .backgroundAgent: "Agente", .backgroundTasksMore: "… e altri %d",
         // Reviews
         .reviewsPanel: "Revisioni",
-        .reviewsPanelHelp: "Mostra le pull request che attendono la tua revisione",
+        .reviewsPanelHelp: "Mostra il pannello Revisioni a destra",
         .reviewsRefresh: "Controlla GitHub ora",
         .reviewsCheckedAt: "Controllato alle %@",
         .reviewsOnlyMine: "Solo le mie",
@@ -3206,7 +3223,7 @@ enum L10n {
         .tabNameFirstPrompt: "Eerste prompt",
         .tabNameFirstPromptHelp: "De opdracht waarmee de sessie begon. Ze blijft staan als het gesprek verder gaat.",
         .tabNameTicket: "Ticket en laatste prompt",
-        .tabNameTicketHelp: "Het ticket van de branch van de checkout en je laatste prompt, zoals NIE-1902 · Add the switch.",
+        .tabNameTicketHelp: "Het ticket van de branch van de checkout en je laatste prompt, zoals ABC-1902 · Add the switch.",
         .tabShowsSection: "Op het tabblad",
         .tabShowPath: "Map",
         .tabShowPathHelp: "De laatste twee mappen van de werkmap van de terminal, naast de naam.",
@@ -3390,7 +3407,7 @@ enum L10n {
         .detailBackgroundTasks: "Achtergrondagents en -shells", .detailBackgroundTasksHelp: "Een klein terminalsymbool onder het statuspictogram zolang Claude agents of shells op de achtergrond laat draaien. Bij meer dan één toont een getal hoeveel het er zijn.", .backgroundTasksTooltip: "Draait op de achtergrond:", .backgroundShell: "Shell", .backgroundAgent: "Agent", .backgroundTasksMore: "… en nog %d",
         // Reviews
         .reviewsPanel: "Reviews",
-        .reviewsPanelHelp: "Toon de pull requests die op jouw review wachten",
+        .reviewsPanelHelp: "Toon het Reviews-paneel rechts",
         .reviewsRefresh: "Nu op GitHub kijken",
         .reviewsCheckedAt: "Gecontroleerd om %@",
         .reviewsOnlyMine: "Alleen de mijne",
@@ -3750,7 +3767,7 @@ enum L10n {
         .tabNameFirstPrompt: "Primeiro prompt",
         .tabNameFirstPromptHelp: "A tarefa que abriu a sessão. Mantém-se quando a conversa avança.",
         .tabNameTicket: "Ticket e último prompt",
-        .tabNameTicketHelp: "O ticket do branch do checkout e o teu último prompt, como NIE-1902 · Add the switch.",
+        .tabNameTicketHelp: "O ticket do branch do checkout e o teu último prompt, como ABC-1902 · Add the switch.",
         .tabShowsSection: "No separador",
         .tabShowPath: "Pasta",
         .tabShowPathHelp: "As duas últimas pastas do diretório de trabalho do terminal, junto ao nome.",
@@ -3934,7 +3951,7 @@ enum L10n {
         .detailBackgroundTasks: "Agentes e shells em segundo plano", .detailBackgroundTasksHelp: "Um pequeno símbolo de terminal sob o ícone de estado enquanto o Claude executa agentes ou shells em segundo plano. Com mais de um, um número mostra quantos são.", .backgroundTasksTooltip: "Em execução em segundo plano:", .backgroundShell: "Shell", .backgroundAgent: "Agente", .backgroundTasksMore: "… e mais %d",
         // Reviews
         .reviewsPanel: "Revisões",
-        .reviewsPanelHelp: "Mostrar os pull requests que esperam a tua revisão",
+        .reviewsPanelHelp: "Mostrar o painel Revisões à direita",
         .reviewsRefresh: "Verificar o GitHub agora",
         .reviewsCheckedAt: "Verificado às %@",
         .reviewsOnlyMine: "Apenas as minhas",

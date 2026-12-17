@@ -14,7 +14,7 @@ enum TabName: String, Codable, CaseIterable, Identifiable {
     case lastPrompt
     /// The prompt that opened the session. It does not move when the conversation does.
     case firstPrompt
-    /// `NIE-1902 · Add the switch`: the ticket of the checkout's branch and the last
+    /// `ABC-1902 · Add the switch`: the ticket of the checkout's branch and the last
     /// prompt — what every tab said before the name was a choice.
     case ticketAndPrompt
 

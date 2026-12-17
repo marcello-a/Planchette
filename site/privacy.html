@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy — Planchette</title>
+<meta name="description" content="What the Planchette app and this website collect, why, and how to have it deleted.">
+<link rel="canonical" href="{{SITE_URL}}privacy.html">
+<meta name="theme-color" content="#221a3d">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="wrap top">
+  <a class="brand" href="./"><img src="pointer.svg" alt="" width="30" height="30">Planchette</a>
+  <nav aria-label="Main">
+    <a href="./">Home</a>
+    <a href="https://github.com/marcello-a/Planchette">GitHub</a>
+  </nav>
+</header>
+
+<main id="main" class="wrap doc">
+  <h1>Privacy policy</h1>
+  <p class="quiet">Last change: {{BUILD_DATE}}. This page covers the Planchette app and this website.</p>
+
+  <h2>Who is responsible</h2>
+  <p>Marcello Alte, who develops Planchette as a private open source project.<br>
+    E-mail: <a href="mailto:marcello.alte@gmail.com">marcello.alte@gmail.com</a></p>
+
+  <h2>The app</h2>
+  <p>Planchette runs on your computer. Your terminals, their output, your prompts, your paths and
+    your workspace stay there. The app talks to the network only for these reasons:</p>
+  <ul>
+    <li><strong>Usage reports, only after you agree.</strong> On the first launch, Planchette asks
+      once whether it may send a usage report. If you say yes, it sends at most one report a day, and
+      only on a day you use it: which features you used, how big your workspace is, and which errors
+      and crashes happened. A report never contains a path, a file or project name, a prompt or
+      terminal text. <a href="https://github.com/marcello-a/Planchette/blob/main/docs/TELEMETRY.md">Every field of the report</a>.</li>
+    <li><strong>Update checks.</strong> The app asks the GitHub API for the newest release and downloads
+      it from GitHub when you install it.</li>
+    <li><strong>Features you switch on.</strong> AI summaries and "Format with AI" run your own
+      <code>claude</code> command on your existing login. The pull request pills and the Reviews panel
+      run your own <code>gh</code> command. The Jira panel talks to the Jira site you enter, with the
+      token you store in your keychain. These go from your computer to those services directly,
+      under their terms, and never through us.</li>
+  </ul>
+
+  <h2>Usage reports in detail</h2>
+  <ul>
+    <li><strong>Legal basis:</strong> your consent (Art. 6(1)(a) GDPR). You can withdraw it at any
+      time in Settings → Privacy; the app then sends nothing more.</li>
+    <li><strong>Purpose:</strong> to find out which features people use, and to find and fix errors
+      and crashes.</li>
+    <li><strong>Identifier:</strong> a random ID made on your computer. It is not linked to your name,
+      account or e-mail. Settings → Privacy shows it and makes a new one.</li>
+    <li><strong>Processor:</strong> PostHog Inc., EU cloud, servers in Frankfurt, Germany
+      (<code>eu.i.posthog.com</code>). Planchette tells PostHog to do no location lookup and to keep
+      no person profile. Your IP address reaches PostHog with each request, as with any connection;
+      the project is set to discard it.</li>
+    <li><strong>Storage:</strong> reports are kept as long as they help answer the purpose above, and
+      deleted on request.</li>
+    <li><strong>Transparency:</strong> Settings → Privacy shows the last report word for word and what
+      waits for the next one.</li>
+  </ul>
+
+  <h2>This website</h2>
+  <p>This website is a static page on GitHub Pages. It sets no cookies, has no analytics and loads
+    nothing from other servers; its font is part of the site. GitHub Inc. (USA), which hosts it,
+    receives the technical data of every visit, such as your IP address, to deliver the page and
+    keep the service secure. See the
+    <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub
+    General Privacy Statement</a>.</p>
+  <p>Links to GitHub, GitHub Sponsors and Ko-fi lead to those services, under their own privacy
+    policies.</p>
+
+  <h2>Your rights</h2>
+  <p>Under the GDPR you can ask for access to, correction or deletion of data about you, restrict
+    or object to its use, and get it in a portable form. For usage reports, send the random ID from
+    Settings → Privacy to the e-mail address above, and every report with that ID is deleted. You can
+    also complain to a data protection authority.</p>
+</main>
+
+<footer>
+  <div class="wrap">
+    <nav aria-label="Project">
+      <a href="./">Home</a>
+      <a href="https://github.com/marcello-a/Planchette">Source on GitHub</a>
+      <a href="https://github.com/marcello-a/Planchette/blob/main/docs/TELEMETRY.md">Telemetry fields</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

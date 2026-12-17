@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<!--
+  Source of site/og.png, the 1280×640 social preview (Open Graph, and the GitHub
+  repository's social preview in Settings → General). Not published. To render it,
+  open this file in a 1280×640 headless browser window and take a screenshot.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../style.css">
+<style>
+  html, body { width: 1280px; height: 640px; overflow: hidden; }
+  body {
+    display: grid; grid-template-columns: 560px 1fr; gap: 64px; align-items: center;
+    padding: 0 80px;
+    background: radial-gradient(120% 90% at 85% 50%, #2e245a 0%, var(--night) 60%);
+  }
+  .mark { display: flex; align-items: center; gap: 18px; font: 400 44px var(--serif); color: var(--bone); }
+  .mark img { width: 64px; height: 64px; }
+  h1 { font-size: 64px; line-height: 1.04; margin-top: 36px; max-width: 13ch; }
+  p.sub { margin-top: 26px; font-size: 25px; line-height: 1.4; color: var(--mist); max-width: 30ch; }
+  .pointer { animation: none; transform: translateY(calc(4.1rem * 2)); }
+  .row.target { animation: none; background: rgb(10 132 255 / 0.14); border-color: rgb(10 132 255 / 0.55); }
+  .row.target .task { animation: none; color: var(--bone); }
+</style>
+</head>
+<body>
+  <div>
+    <div class="mark"><img src="../pointer.svg" alt="">Planchette</div>
+    <h1>See which AI agent needs you.</h1>
+    <p class="sub">A native macOS terminal for running many coding agents at once. Free and open source.</p>
+  </div>
+  <div class="board">
+    <img class="pointer" src="../pointer-board.svg" alt="">
+    <ol class="rows">
+      <li class="row running"><span class="glyph"></span><span class="name">storefront</span><span class="state">Running</span><span class="task">Splitting the cart summary</span></li>
+      <li class="row done"><span class="glyph"></span><span class="name">storefront-api</span><span class="state">Done</span><span class="task">Rate limiter respects the per-key window</span></li>
+      <li class="row waiting target"><span class="glyph"></span><span class="name">checkout</span><span class="state">Waiting for you</span><span class="task">Run npm run e2e?  1. Yes  2. No</span></li>
+      <li class="row error"><span class="glyph"></span><span class="name">infra</span><span class="state">Error</span><span class="task">Tests failed: 3 of 57</span></li>
+      <li class="row free"><span class="glyph"></span><span class="name">docs</span><span class="state">Free</span><span class="task">Nothing running</span></li>
+    </ol>
+  </div>
+</body>
+</html>

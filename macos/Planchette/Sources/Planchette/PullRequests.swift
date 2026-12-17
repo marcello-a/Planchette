@@ -222,13 +222,36 @@ enum PullRequests {
         "uniq", "cut", "tr", "true", "false", "test", "[", "[[", "]", "]]",
     ]
 
-    private static let gitOrGhPattern = #"(^|[^A-Za-z0-9_.-])(git|gh)($|[^A-Za-z0-9_-])"#
+    /// What a hook event says about git: whether its tool call may have changed a branch or a
+    /// PR, and whether the turn may have by its end. Only a finished tool call is read for
+    /// them (`TurnGitRecord`, the PostToolUse lookup); any other event answers `true`, which
+    /// nothing reads — so the PreToolUse of the same call is not classified twice.
+    static func gitSignals(event: String, toolName: String?, command: String?)
+        -> (mayChangeGit: Bool, mayTouchGitByTurnEnd: Bool) {
+        guard AttentionState.toolDoneEvents.contains(event) else { return (true, true) }
+        return (toolMayChangeGit(toolName: toolName, command: command),
+                toolMayTouchGitByTurnEnd(toolName: toolName, command: command))
+    }
+
+    /// Whether the app coming to the front may skip its sweep of every checkout: only after a
+    /// glance elsewhere shorter than `eagerGap`, while a sweep GitHub answered landed less than
+    /// `pollInterval` ago. Away longer — long enough to merge a PR in the browser — it sweeps.
+    static func activationSkipsSweep(lastSweep: Date?, resignedAt: Date?, now: Date,
+                                     pollInterval: TimeInterval) -> Bool {
+        guard let lastSweep, let resignedAt else { return false }
+        return now.timeIntervalSince(lastSweep) < pollInterval
+            && now.timeIntervalSince(resignedAt) < eagerGap
+    }
+
+    /// Compiled once: asked about the command of every finished tool call.
+    private static let gitOrGhPattern = try? NSRegularExpression(
+        pattern: #"(^|[^A-Za-z0-9_.-])(git|gh)($|[^A-Za-z0-9_-])"#)
 
     /// Pure: whether a shell command names `gh`, or a `git` whose subcommand is not
     /// in `readOnlyGitCommands` (or cannot be told). Each `git` of a compound command
     /// counts on its own: `git status && git push` can.
     static func commandMayChangeGit(_ command: String) -> Bool {
-        guard let regex = try? NSRegularExpression(pattern: gitOrGhPattern) else { return true }
+        guard let regex = gitOrGhPattern else { return true }
         let text = command as NSString
         for match in regex.matches(in: command, range: NSRange(location: 0, length: text.length)) {
             let name = text.substring(with: match.range(at: 2))

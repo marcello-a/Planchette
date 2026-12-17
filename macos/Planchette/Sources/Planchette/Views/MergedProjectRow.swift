@@ -171,11 +171,11 @@ extension MergedRowFacts {
     /// The sample Settings shows: a project with something to say in every detail.
     static func sample(promptSource: PromptSource) -> MergedRowFacts {
         MergedRowFacts(
-            projectName: "designer-library", favorite: true, state: .waiting,
+            projectName: "web-shop", favorite: true, state: .waiting,
             stateSince: Date().addingTimeInterval(-4 * 60),
-            directory: "/Users/me/dev/designer-library.worktrees/NIE-2008",
-            shortPath: "designer-library.worktrees/NIE-2008",
-            branch: "marcello/feat/NIE-2008-gallery-wall-menu",
+            directory: "/Users/me/dev/web-shop.worktrees/ABC-2008",
+            shortPath: "web-shop.worktrees/ABC-2008",
+            branch: "marcello/feat/ABC-2008-gallery-wall-menu",
             pullRequest: PullRequest(number: 5576, status: .open, review: .approved,
                                      url: URL(string: "https://github.com")!, title: ""),
             prompt: SidebarDetailExample.samplePrompt(promptSource),

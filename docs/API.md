@@ -120,6 +120,10 @@ The CLI prints the whole JSON response on stdout, pretty-printed and key-sorted.
 | `project.list` | every project |
 | `notification.list` | the notifications panel, as data |
 | `review.list` | the Reviews panel, as data: the pull requests that wait for your review |
+| `todo.list` | the to-do board's cards |
+| `todo.add` | add a card |
+| `todo.update` | edit or move a card |
+| `todo.remove` | delete a card |
 
 ### session.list
 
@@ -341,6 +345,36 @@ the app share three files in `<state dir>/reviews/<owner>-<repo>-<number>/`:
 `findings.json` (the skill's findings), `decisions.json` (yours, written by the
 app on "Send review") and `sent.json` (the skill's receipt).
 
+### todo.list, todo.add, todo.update, todo.remove
+
+The to-do board (Settings → General → Panels → To-dos), so a script can keep it in step with
+another tracker. The commands work while the board is switched off too; `todo.list` says
+whether it is on (`enabled`).
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `id` | UUID string | the card (`update`, `remove`) |
+| `text` | string | the title, one line (required for `add`) |
+| `lane` | string | `queued` · `running` · `waiting` · `done`; for `list`, only that lane |
+| `note` | string | the note; empty clears it |
+| `link` | string | an http(s) link; empty clears it |
+| `project_id` | UUID string | the project the card is about |
+
+```bash
+id=$("$PLANCHETTE_CLI" todo add --text "Write the release notes" | jq -r .result.todo.id)
+"$PLANCHETTE_CLI" todo update --id "$id" --lane done
+```
+
+`todo.list` returns `{"todos": [...], "enabled": bool}`, in board order; `add` and `update`
+return `{"todo": {...}}`, `remove` returns `{"removed": id}`. Each todo:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id`, `text`, `lane` | | the card |
+| `note`, `link` | string | absent when not set |
+| `project_id`, `session` | UUID string | the project and terminal it points at (absent if none) |
+| `created_at`, `done_at` | string | ISO 8601; `done_at` only while in `done` |
+
 ## Objects
 
 ### session
@@ -350,7 +384,7 @@ Returned by every `session.*` command.
 | Field | Type | Meaning |
 |---|---|---|
 | `id` | string | terminal id |
-| `title` | string | the name the app derives: a name you typed, else the ticket of the branch and the last prompt (`NIE-1902 · Add the switch`). The tab bar shows what Settings → Tabs says (the conversation's summary, by default), so the two can differ |
+| `title` | string | the name the app derives: a name you typed, else the ticket of the branch and the last prompt (`ABC-1902 · Add the switch`). The tab bar shows what Settings → Tabs says (the conversation's summary, by default), so the two can differ |
 | `path` | string | live working directory |
 | `state` | string | `running` · `waiting` · `ready` · `error` · `free`. A terminal whose turn ended while Claude still runs a shell or an agent in the background is `running` (Settings → Terminals → Status turns that off) |
 | `turn_state` | string | `ready` or `free`, present only when `state` is `running` for that reason: the state the turn itself is in. `session.prompt` and `session.wait` go by it |
@@ -379,7 +413,7 @@ Everything in `session`, plus:
 | `age` | string | the printed age (`42s`, `12m`, `1h 20m`, `2d 2h`, `1w 2d`) |
 | `short_path` | string | last two path segments |
 | `branch` | string | checked-out branch (absent outside a repo, and for ~10 s after launch — it is polled) |
-| `ticket` | string | ticket key in that branch, e.g. `NIE-1902` (absent if none) |
+| `ticket` | string | ticket key in that branch, e.g. `ABC-1902` (absent if none) |
 | `tags` | array | the terminal's tags |
 | `durable` | bool | tmux-backed, survives an app restart |
 | `muted` | bool | silent: snoozed (or in a parked project, which this list omits) |

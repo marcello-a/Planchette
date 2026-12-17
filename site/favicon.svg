@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Planchette">
+  <rect width="100" height="100" rx="22" fill="#3a2861"/>
+  <g transform="translate(14 13) scale(0.72)">
+    <path d="M50 5C77 5 95 13 95 31c0 21-28 53-45 64C33 84 5 52 5 31 5 13 23 5 50 5Z" fill="#f6f4fb"/>
+    <circle cx="50" cy="35" r="15" fill="#2a2730"/>
+    <path d="M46 28.5 52.5 35 46 41.5" fill="none" stroke="#f6f4fb" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

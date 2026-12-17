@@ -103,7 +103,7 @@ final class TelemetryService: ObservableObject {
     func stop() {
         flush()
         record.running = false
-        save()
+        save(wait: true)
     }
 
     /// Move the counts, the foreground time and the agent time collected in memory into the
@@ -293,7 +293,7 @@ final class TelemetryService: ObservableObject {
             now: record.pendingReportTime ?? now))
         guard let data = try? JSONSerialization.data(withJSONObject: body) else { return }
         let text = TelemetryPayload.readable(body)
-        save()  // the pending time is on disk before the request leaves
+        save(wait: true)  // the pending time is on disk before the request leaves
         sending = true
         Task {
             let delivered = await Self.post(data)
@@ -362,17 +362,27 @@ final class TelemetryService: ObservableObject {
         return record
     }
 
-    private func save() {
+    /// Writes the record. The flush on every resign of the app lands here, so the
+    /// write (an atomic one: a new file, a rename, an fsync) runs on a serial queue,
+    /// in order; `wait` is for quitting.
+    private func save(wait: Bool = false) {
         guard ownsFile else { return }
-        do {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            try encoder.encode(record).write(to: Self.url, options: .atomic)
-            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: Self.url.path)
-        } catch {
-            Log.error("telemetry.save_failed", "could not write \(Self.url.path): \(error)")
+        let record = record
+        let url = Self.url
+        let write: @Sendable () -> Void = {
+            do {
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+                try encoder.encode(record).write(to: url, options: .atomic)
+                try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            } catch {
+                Log.error("telemetry.save_failed", "could not write \(url.path): \(error)")
+            }
         }
+        if wait { Self.writeQueue.sync(execute: write) } else { Self.writeQueue.async(execute: write) }
     }
+
+    private static let writeQueue = DispatchQueue(label: "planchette.telemetry-writer", qos: .utility)
 }
 
 extension AppState {

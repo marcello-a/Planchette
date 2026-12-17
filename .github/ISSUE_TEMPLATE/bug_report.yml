@@ -1,0 +1,85 @@
+name: Bug report
+description: Something in Planchette does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. A security problem does **not** belong here —
+        [report it privately](https://github.com/marcello-a/Planchette/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what Planchette did instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a project with two terminals
+        2. Start `claude` in the second one
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Planchette version
+      description: Planchette → About Planchette (Linux — `planchette-app --version`)
+      placeholder: "0.2.58"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - macOS (Apple Silicon)
+        - Linux x86_64 (preview)
+        - Linux aarch64 (preview)
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS version
+      placeholder: "macOS 15.4 / Ubuntu 24.04"
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Which agent runs in the terminal?
+      multiple: true
+      options:
+        - Claude Code
+        - Codex
+        - Gemini CLI
+        - Qwen Code
+        - GitHub Copilot CLI
+        - Cursor CLI
+        - Grok
+        - Kimi
+        - Droid
+        - Auggie
+        - Cline
+        - Vibe
+        - none — a plain shell
+        - other
+  - type: dropdown
+    id: durable
+    attributes:
+      label: Durable terminals (tmux)?
+      options:
+        - "yes"
+        - "no"
+        - not sure
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log or screenshot
+      description: |
+        Optional. The app's log: `log show --last 10m --predicate 'subsystem == "build.planchette.app"'`.
+        Please remove paths, prompts and terminal text you do not want to share.
+      render: text

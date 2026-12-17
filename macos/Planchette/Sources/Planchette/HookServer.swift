@@ -477,8 +477,8 @@ final class HookServer {
         let background = BackgroundTasks.signal(from: event)
         // Whether the tool call can have touched a branch or a PR (for the PR pill).
         let toolCommand = (event["tool_input"] as? [String: Any])?["command"] as? String
-        let toolMayChangeGit = PullRequests.toolMayChangeGit(toolName: toolName, command: toolCommand)
-        let toolMayTouchGitByTurnEnd = PullRequests.toolMayTouchGitByTurnEnd(toolName: toolName, command: toolCommand)
+        let (toolMayChangeGit, toolMayTouchGitByTurnEnd) = PullRequests.gitSignals(
+            event: hookEvent, toolName: toolName, command: toolCommand)
 
         DispatchQueue.main.async { [weak self] in
             self?.appState?.applyHookEvent(

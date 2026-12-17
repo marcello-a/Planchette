@@ -6,7 +6,7 @@ import SwiftUI
 /// always has its link on screen wherever the project is.
 ///
 /// The chip is the port and nothing else. Where it leads is what the server
-/// announced (`https://vite.myposter.de:8082`), which the tooltip spells out —
+/// announced (`https://app.example.test:8082`), which the tooltip spells out —
 /// a row of chips all reading "localhost:" only repeats a word.
 struct DevServerChips: View {
     @EnvironmentObject var appState: AppState

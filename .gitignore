@@ -35,3 +35,4 @@ linux/.build/
 linux/dist/
 linux/Sources/PlanchetteLinux/Shared/
 linux/Tests/PlanchetteTests/Shared/
+_site/

@@ -703,3 +703,53 @@ extension Durable {
         run(tmux, endSearchArguments(session: id))
     }
 }
+
+/// A mouse selection in a durable terminal belongs to tmux, not to libghostty: tmux has
+/// the mouse (`mouse on`), so the drag ran its copy mode and libghostty saw no selection.
+/// The context menu's Copy and ⌘C asked libghostty only, so Copy stayed greyed out over
+/// text that was plainly selected. They ask tmux too now.
+extension Durable {
+    /// How long the context menu waits for tmux before it opens without its answer. Generous:
+    /// a menu that is late is better than a greyed-out Copy over selected text, and a machine
+    /// with endpoint security can take a second to start a process.
+    static let selectionQueryTimeout: TimeInterval = 2
+
+    /// Pure: prints `1` while the pane's copy mode holds a selection; `0`, or nothing at
+    /// all outside copy mode, otherwise.
+    static func selectionQueryArguments(session id: UUID) -> [String] {
+        ["-L", serverName, "display-message", "-p", "-t", paneTarget(for: id), "#{selection_present}"]
+    }
+
+    /// Pure: copy the selection into a new tmux buffer, leave it on screen, and print that
+    /// buffer — byte for byte, which is what goes on the clipboard.
+    static func copySelectionArguments(session id: UUID) -> [String] {
+        ["-L", serverName,
+         "send-keys", "-X", "-t", paneTarget(for: id), "copy-pipe-no-clear", ";",
+         "show-buffer"]
+    }
+
+    /// Pure: whether `selectionQueryArguments` answered "there is a selection".
+    static func parseSelectionReply(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines) == "1"
+    }
+
+    /// Whether the pane holds a selection. No tmux, or no answer in time, is no selection.
+    /// Blocking.
+    static func hasSelection(in id: UUID, timeout: TimeInterval = selectionQueryTimeout) -> Bool {
+        guard let tmux = tmuxPath(),
+              let result = Subprocess.run(tmux, selectionQueryArguments(session: id), timeout: timeout),
+              result.succeeded
+        else { return false }
+        return parseSelectionReply(result.stdoutString)
+    }
+
+    /// The selected text, or nil when there is none. The check comes first: without a
+    /// selection, `show-buffer` would print an older copy. Nothing waits on a copy, so it
+    /// has the full tmux deadline. Blocking.
+    static func copySelection(in id: UUID) -> String? {
+        guard hasSelection(in: id, timeout: tmuxTimeout), let tmux = tmuxPath(),
+              let text = output(tmux, copySelectionArguments(session: id)), !text.isEmpty
+        else { return nil }
+        return text
+    }
+}
