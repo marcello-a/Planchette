@@ -36,6 +36,7 @@ on:
 permissions:
   contents: write
   pull-requests: read
+  actions: write   # starts pages.yml after a release (a dispatch is the one event the workflow token may start)
 
 concurrency:
   group: release-${{ github.ref }}
@@ -107,6 +108,52 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: echo "tag=$(gh release list --repo '${{ github.repository }}' --limit 1 --json tagName --jq '.[0].tagName // ""')" >> "$GITHUB_OUTPUT"
 
+      # Developer ID signing and notarization, once the repository has the secrets
+      # (CONTRIBUTING.md, "Packaging"). Without MACOS_CERTIFICATE_P12 this does
+      # nothing and the release is ad-hoc signed, as before. The identity and the
+      # notary key reach scripts/package.sh as PLANCHETTE_* variables (GITHUB_ENV).
+      - name: Signing identity (when the secrets are set)
+        if: steps.ask.outputs.release == 'true'
+        env:
+          CERT_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_API_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_API_ISSUER }}
+        run: |
+          set -eu
+          if [ -z "$CERT_P12" ]; then
+            echo "≡ no MACOS_CERTIFICATE_P12 secret — the release is ad-hoc signed."
+            exit 0
+          fi
+          KC="$RUNNER_TEMP/signing.keychain-db"
+          KCPASS="$(openssl rand -hex 16)"
+          security create-keychain -p "$KCPASS" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KCPASS" "$KC"
+          printf '%s' "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KCPASS" "$KC" >/dev/null
+          # shellcheck disable=SC2046
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          ID="$(security find-identity -v -p codesigning "$KC" \
+            | grep -o '"Developer ID Application: [^"]*"' | head -1 | tr -d '"')"
+          [ -n "$ID" ] || { echo "the certificate holds no 'Developer ID Application' identity" >&2; exit 1; }
+          echo "PLANCHETTE_SIGN_IDENTITY=$ID" >> "$GITHUB_ENV"
+          echo "→ signing as $ID"
+          if [ -n "$NOTARY_KEY_P8" ]; then
+            printf '%s' "$NOTARY_KEY_P8" > "$RUNNER_TEMP/notary.p8"
+            {
+              echo "PLANCHETTE_NOTARY_KEY=$RUNNER_TEMP/notary.p8"
+              echo "PLANCHETTE_NOTARY_KEY_ID=$NOTARY_KEY_ID"
+              echo "PLANCHETTE_NOTARY_ISSUER=$NOTARY_ISSUER"
+            } >> "$GITHUB_ENV"
+            echo "→ notarizing with App Store Connect key $NOTARY_KEY_ID"
+          else
+            echo "≡ no NOTARY_API_KEY_P8 secret — signed, not notarized."
+          fi
+
       - name: Release (when this push carries something to release)
         if: steps.ask.outputs.release == 'true'
         env:
@@ -122,6 +169,12 @@ jobs:
           # show "What's new" in the update dialog (ReleaseNotes.swift). A generic
           # "Automated release 0.2.32" left every updating user with nothing to read.
           sh scripts/auto-release.sh
+
+      - name: Remove the signing keychain and the notary key
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/notary.p8"
+          [ -f "$RUNNER_TEMP/signing.keychain-db" ] && security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
 
       # What linux-release attaches to. Published means: the tag of VERSION (which
       # auto-release.sh may have just bumped) points at HEAD, GitHub has a release for
@@ -144,6 +197,15 @@ jobs:
             echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           fi
 
+      # The site names the latest version (site/build.sh reads VERSION). The release
+      # commit was pushed with the workflow token, which starts no push workflow, so
+      # start the site's build here. A failure only leaves the old version on the page.
+      - name: Update the site
+        if: steps.published.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "${{ github.repository }}" --ref main || echo "≡ could not start pages.yml"
+
   linux-release:
     # The Linux preview (linux/README.md), built from the tag the release job just
     # published — or, from a manual run with `linux_tag`, from that existing release
@@ -156,7 +218,10 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
-    container: swift:6.2-noble
+    # Docker's official swift image, pulled from its ECR Public mirror (same digest):
+    # the hosted runners log in to Docker Hub with a preset account, and when Docker
+    # Hub rejects that login (2026-12-16) the job dies before its first step.
+    container: public.ecr.aws/docker/library/swift:6.2-noble
     steps:
       - uses: actions/checkout@v4
         with:
@@ -185,3 +250,38 @@ jobs:
           gh release upload "${{ github.event.inputs.linux_tag || needs.build-release.outputs.tag }}" \
             linux/dist/*.tar.gz linux/dist/*.tar.gz.sha256 \
             --clobber --repo "${{ github.repository }}"
+
+  homebrew-tap:
+    # Points the cask in marcello-a/homebrew-tap at the release this run published
+    # (version and the SHA-256 of Planchette.zip, taken from SHA256SUMS). Needs the
+    # secret HOMEBREW_TAP_TOKEN: a fine-grained token with "Contents: read and write"
+    # on that repository only. Without it the job says so and does nothing.
+    needs: build-release
+    if: needs.build-release.outputs.tag != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Bump the cask
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build-release.outputs.tag }}
+        run: |
+          set -eu
+          if [ -z "$TAP_TOKEN" ]; then
+            echo "≡ no HOMEBREW_TAP_TOKEN secret — the cask is not bumped."
+            exit 0
+          fi
+          VERSION="${TAG#v}"
+          SHA="$(gh release download "$TAG" --repo "${{ github.repository }}" -p SHA256SUMS -O - \
+            | awk '$2 == "Planchette.zip" { print $1 }')"
+          [ -n "$SHA" ] || { echo "no checksum for Planchette.zip in $TAG's SHA256SUMS" >&2; exit 1; }
+          git clone -q "https://x-access-token:${TAP_TOKEN}@github.com/marcello-a/homebrew-tap.git" tap
+          cd tap
+          sed -i -e "s/^  version \".*\"/  version \"$VERSION\"/" \
+                 -e "s/^  sha256 \".*\"/  sha256 \"$SHA\"/" Casks/planchette.rb
+          git diff --quiet && { echo "≡ the cask already names $VERSION"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -qam "planchette $VERSION"
+          git push -q origin HEAD
+          echo "→ cask bumped to $VERSION"

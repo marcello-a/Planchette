@@ -366,13 +366,22 @@ final class GhosttySurfaceNSView: NSView {
     /// sees, it is what an agent's live chrome occupies, and it stays cheap
     /// enough to read on a timer.
     func readViewport() -> String? {
+        readArea(GHOSTTY_POINT_VIEWPORT)
+    }
+
+    /// The active area — the bottom screenful, where output lands — whatever the
+    /// viewport is scrolled to. Cheap like the viewport: what `saveScrollback` reads
+    /// first, to tell whether the terminal printed anything since its last snapshot.
+    func readActiveArea() -> String? {
+        readArea(GHOSTTY_POINT_ACTIVE)
+    }
+
+    private func readArea(_ tag: ghostty_point_tag_e) -> String? {
         guard let surface else { return nil }
         var text = ghostty_text_s()
         let sel = ghostty_selection_s(
-            top_left: ghostty_point_s(
-                tag: GHOSTTY_POINT_VIEWPORT, coord: GHOSTTY_POINT_COORD_TOP_LEFT, x: 0, y: 0),
-            bottom_right: ghostty_point_s(
-                tag: GHOSTTY_POINT_VIEWPORT, coord: GHOSTTY_POINT_COORD_BOTTOM_RIGHT, x: 0, y: 0),
+            top_left: ghostty_point_s(tag: tag, coord: GHOSTTY_POINT_COORD_TOP_LEFT, x: 0, y: 0),
+            bottom_right: ghostty_point_s(tag: tag, coord: GHOSTTY_POINT_COORD_BOTTOM_RIGHT, x: 0, y: 0),
             rectangle: false)
         guard ghostty_surface_read_text(surface, sel, &text) else { return nil }
         defer { Self.freeText(&text) }
@@ -498,7 +507,8 @@ final class GhosttySurfaceNSView: NSView {
     override func rightMouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         sendMousePos(event)
-        guard let surface, !isDurableTerminal else { return super.rightMouseDown(with: event) }
+        if isDurableTerminal, surface != nil { return openDurableContextMenu(event) }
+        guard let surface else { return super.rightMouseDown(with: event) }
         if ghostty_surface_mouse_button(
             surface, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_RIGHT, event.modifierFlags.ghosttyMods) {
             return   // consumed by the terminal app
@@ -520,6 +530,35 @@ final class GhosttySurfaceNSView: NSView {
 
     override func rightMouseDragged(with event: NSEvent) { sendMousePos(event) }
 
+    /// Whether tmux held a selection when this durable terminal's menu was built.
+    private var tmuxSelectionForMenu = false
+    /// A durable terminal's menu is waiting for tmux: a second right-click meanwhile opens no
+    /// second menu.
+    private var durableMenuPending = false
+
+    /// A durable terminal's mouse selection is tmux's (see `Durable.hasSelection`), so
+    /// the menu asks tmux before it opens — off the main thread. The menu then opens from
+    /// a run-loop callout: its tracking loop, started from a main-actor continuation,
+    /// would stop the main queue (libghostty's tick, hook events) while it is open.
+    private func openDurableContextMenu(_ event: NSEvent) {
+        guard !durableMenuPending else { return }
+        durableMenuPending = true
+        let id = sessionID
+        Task { @MainActor [weak self] in
+            let selected = await Task.detached { Durable.hasSelection(in: id) }.value
+            guard let self else { return }
+            self.durableMenuPending = false
+            // The user may have left the terminal while tmux answered.
+            guard self.window != nil, !self.isHiddenOrHasHiddenAncestor else { return }
+            self.tmuxSelectionForMenu = selected
+            defer { self.tmuxSelectionForMenu = false }
+            guard let menu = self.menu(for: event) else { return }
+            await ModalAlert.runFromRunLoop {
+                NSMenu.popUpContextMenu(menu, with: event, for: self)
+            }
+        }
+    }
+
     /// The link under the pointer, kept current by ghostty's
     /// MOUSE_OVER_LINK action (set from GhosttyRuntime). nil = no link there.
     var hoveredLinkURL: String?
@@ -539,7 +578,7 @@ final class GhosttySurfaceNSView: NSView {
         let copy = NSMenuItem(
             title: L10n.t(.menuCopy), action: #selector(copy(_:)), keyEquivalent: "")
         copy.target = self
-        copy.isEnabled = ghostty_surface_has_selection(surface)
+        copy.isEnabled = ghostty_surface_has_selection(surface) || tmuxSelectionForMenu
         menu.addItem(copy)
 
         let paste = NSMenuItem(
@@ -744,7 +783,7 @@ final class GhosttySurfaceNSView: NSView {
             case "v":
                 pendingValid = false   // can't track pasted text
                 if performBindingAction("paste_from_clipboard") { return true }
-            case "c": if performBindingAction("copy_to_clipboard") { return true }
+            case "c": if copySelection() { return true }
             case "a": if performBindingAction("select_all") { return true }
             default: break
             }
@@ -945,7 +984,27 @@ final class GhosttySurfaceNSView: NSView {
     // Standard clipboard responder selectors so the Edit menu items (Paste,
     // Copy, Select All) are enabled and routed to the surface too.
     @objc func paste(_ sender: Any?) { pendingValid = false; performBindingAction("paste_from_clipboard") }
-    @objc func copy(_ sender: Any?) { performBindingAction("copy_to_clipboard") }
+    @objc func copy(_ sender: Any?) { copySelection() }
+
+    /// Copy what is selected: libghostty's selection, or else, in a durable terminal,
+    /// tmux's — read off the main thread and put on the clipboard as plain text. True
+    /// when the key is answered here (a durable terminal always answers ⌘C, as the
+    /// Edit menu's Copy did before).
+    @discardableResult
+    private func copySelection() -> Bool {
+        if performBindingAction("copy_to_clipboard") { return true }
+        guard isDurableTerminal else { return false }
+        let id = sessionID
+        Task.detached {
+            guard let text = Durable.copySelection(in: id) else { return }
+            await MainActor.run {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+            }
+        }
+        return true
+    }
+
     @objc override func selectAll(_ sender: Any?) { performBindingAction("select_all") }
 
     private func sendKey(event: NSEvent, action: ghostty_input_action_e, texts: [String]) {
@@ -1130,6 +1189,7 @@ final class TerminalRegistry {
         views[id]?.destroySurface()
         views[id] = nil
         writtenScrollback[id] = nil
+        snapshotActiveArea[id] = nil
     }
 
     /// The live surface view for a session, if it exists (no creation).
@@ -1160,14 +1220,27 @@ final class TerminalRegistry {
         var removals: [URL] = []
         for (id, view) in views {
             // Scrollback (visual history).
-            // About the last 200,000 characters, as before; only the last 800 KB (four
-            // bytes a character, the most for one scalar) become a Swift string first.
-            // A line of emoji built from several scalars keeps a little less.
-            if let text = view.readScrollback(lastBytes: 800_000), !text.isEmpty {
-                // A terminal that printed nothing since the last snapshot is not
-                // written again: most of them, on most app switches.
-                // (A file removed meanwhile — "Start fresh" — is written again.)
-                let url = dir.appendingPathComponent("\(id.uuidString).txt")
+            let url = dir.appendingPathComponent("\(id.uuidString).txt")
+            // A terminal whose active area (its bottom screenful) is what it was at its
+            // last full read, read less than `snapshotMaxAge` ago, is not read at all:
+            // libghostty formats the whole buffer for a read (up to its scrollback limit,
+            // on the main thread, with the renderer locked), and the byte limit below only
+            // cuts the result. The same bottom screenful does not prove that nothing was
+            // printed — a long output run twice can end on the same screen — so the age
+            // bounds how stale a snapshot can get. Quit (`sync`) reads every terminal,
+            // and a file removed meanwhile ("Start fresh") is written again.
+            let now = Date()
+            let active = view.readActiveArea().map(Self.digest)
+            if Self.skipsSnapshot(
+                sync: sync, active: active, last: snapshotActiveArea[id], now: now,
+                fileExists: { FileManager.default.fileExists(atPath: url.path) }) {
+                // Unchanged.
+            } else if let text = view.readScrollback(lastBytes: 800_000), !text.isEmpty {
+                // About the last 200,000 characters, as before; only the last 800 KB
+                // (four bytes a character, the most for one scalar) become a Swift
+                // string first. A line of emoji built from several scalars keeps a
+                // little less. The same text as the last snapshot is not written again.
+                snapshotActiveArea[id] = active.map { (digest: $0, at: now) }
                 let digest = Self.digest(text)
                 if sync || writtenScrollback[id] != digest
                     || !FileManager.default.fileExists(atPath: url.path) {
@@ -1208,6 +1281,20 @@ final class TerminalRegistry {
 
     /// A digest of each terminal's last written scrollback (`saveScrollback`).
     private var writtenScrollback: [UUID: Int] = [:]
+    /// A digest of each terminal's active area when its scrollback was last read, and when.
+    private var snapshotActiveArea: [UUID: (digest: Int, at: Date)] = [:]
+    /// The longest a terminal with an unchanged active area goes without a full read.
+    nonisolated static let snapshotMaxAge: TimeInterval = 300
+
+    /// Whether `saveScrollback` may leave a terminal's buffer unread: not at quit, and only
+    /// while its active area is the one of its last full read, that read is younger than
+    /// `snapshotMaxAge`, and its file is still there. Pure but for the file check.
+    nonisolated static func skipsSnapshot(sync: Bool, active: Int?, last: (digest: Int, at: Date)?, now: Date,
+                              fileExists: () -> Bool) -> Bool {
+        guard !sync, let active, let last, last.digest == active,
+              now.timeIntervalSince(last.at) < snapshotMaxAge else { return false }
+        return fileExists()
+    }
 
     /// A hash of the text's UTF-8 bytes (not `hashValue`, which normalizes non-ASCII
     /// text first). Only compared within one run of the app.

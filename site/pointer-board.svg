@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true">
+  <path transform="rotate(-90 50 50)" d="M50 5C77 5 95 13 95 31c0 21-28 53-45 64C33 84 5 52 5 31 5 13 23 5 50 5Z" fill="#f6f4fb"/>
+  <circle cx="35" cy="50" r="15" fill="#2a2730"/>
+  <path d="M31 43.5 37.5 50 31 56.5" fill="none" stroke="#f6f4fb" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

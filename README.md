@@ -5,7 +5,8 @@
 <h1 align="center">Planchette</h1>
 
 <p align="center">
-  <b>Run many AI coding agents at once and always know which one needs you.</b>
+  <b>Run many AI coding agents at once and always know which one needs you.</b><br>
+  <a href="https://marcello-a.github.io/Planchette/">marcello-a.github.io/Planchette</a>
 </p>
 
 <p align="center">
@@ -24,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/overview.png" width="900" alt="Planchette: projects in folders with their own colors — a project with one terminal is one row — a project's tabs named after what each session is about, and the notifications panel listing who needs you">
+  <img src="docs/images/hero.gif" width="900" alt="Six projects in one window. ios-app finishes and turns green, web-app asks for permission and turns blue, ⌘⇧K jumps to it, and the answer sends it back to work">
 </p>
 
 > **Three things set Planchette apart:** [everything stays](#everything-stays) — quit, update or
@@ -49,6 +50,13 @@ Verifies the download against the release's `SHA256SUMS`, installs to
 ```sh
 sh install.sh 0.2.58                          # pin a version
 PLANCHETTE_DEST=~/Applications sh install.sh  # install elsewhere
+```
+
+Or with [Homebrew](https://github.com/marcello-a/homebrew-tap):
+
+```sh
+brew trust --cask marcello-a/tap/planchette   # Homebrew loads third-party casks only when trusted
+brew install --cask marcello-a/tap/planchette
 ```
 
 Or grab `Planchette.dmg` from the [latest release](https://github.com/marcello-a/Planchette/releases/latest).
@@ -109,13 +117,17 @@ tmux installed the agent keeps working while Planchette is gone, and reopening r
 **live** session instead of resuming a conversation. Planchette offers them on the first launch,
 and once after each update until you have them.
 
+<p align="center">
+  <img src="docs/images/restore.gif" width="900" alt="An e2e run counts its specs in a durable terminal. ⌘Q closes Planchette; at the next launch the run is further on and everything is back">
+</p>
+
 ## The notepad
 
 **Prompts, ready to send.** Every terminal has a notepad at the right of its tab (⌘J), saved with the
 workspace. Write the next prompts while the agent works; send each one with a click.
 
 <p align="center">
-  <img src="hints/notepad.gif" width="640" alt="The notepad: three prompts written ahead, the return arrow sends one to the terminal, the down arrow adds the next as a draft">
+  <img src="docs/images/notepad.gif" width="900" alt="⌘J opens the notepad beside the terminal with two prompts; a third is typed while the agent works; when it is done, ⌘↩ sends the first one">
 </p>
 
 - **Two buttons per prompt.** The down arrow adds it to the terminal as a draft, the return arrow
@@ -173,7 +185,7 @@ checkout nobody works in; you decide per finding; nothing reaches GitHub before 
 ## See it work
 
 <p align="center">
-  <img src="docs/images/tour.gif" width="900" alt="A 20-second tour: a question arrives in another project, search finds it, Enter jumps there, and find highlights text in its terminal">
+  <img src="docs/images/quick-switch.gif" width="900" alt="⌘K opens the search over every project; typing rate finds the failing rate limiter terminal, and Enter jumps there">
 </p>
 
 <p align="center"><sub>Recorded from the app itself. A question arrives in another project; search
@@ -299,7 +311,7 @@ Also worth a second:
   nothing for you, Claude in that terminal ends to free its memory (150–500 MB with its MCP
   servers); opening the terminal resumes the conversation.
 - Dev servers show as clickable port chips on their project, opening the address the server
-  announced (`https://vite.myposter.de:8082`, network URL first) — found by process, so a server
+  announced (`https://app.example.test:8082`, network URL first) — found by process, so a server
   started in an IDE terminal counts too. Settings → General → Panels switches them off.
 - *Look at code* (right-click a tab): jumps to the window an IDE already has the project open in — otherwise opens it
   in the IDE the checkout belongs to (`.idea` → JetBrains, `.vscode` → VS Code), else the one you
@@ -416,7 +428,12 @@ scripts/perf/with_displays.sh 900 python3 scripts/perf/screenshots.py \
 
 [CONCEPT](docs/CONCEPT.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) ·
 [API](docs/API.md) · [TELEMETRY](docs/TELEMETRY.md) · [CONTRIBUTING](CONTRIBUTING.md) · [AGENTS](AGENTS.md) ·
-[CHANGELOG](CHANGELOG.md) · [LINUX](linux/README.md)
+[CHANGELOG](CHANGELOG.md) · [LINUX](linux/README.md) · [SECURITY](SECURITY.md) ·
+[CODE OF CONDUCT](CODE_OF_CONDUCT.md) · [ROADMAP](ROADMAP.md) · [THIRD-PARTY NOTICES](THIRD_PARTY_NOTICES.md)
+
+Questions and ideas go to [Discussions](https://github.com/marcello-a/Planchette/discussions), bugs to
+[Issues](https://github.com/marcello-a/Planchette/issues/new/choose). New here? The
+[good first issues](https://github.com/marcello-a/Planchette/labels/good%20first%20issue) are a place to start.
 
 ## Status
 
@@ -435,4 +452,5 @@ Planchette is free and open source. If it saves you time, you can sponsor me on 
 *A planchette is the pointer on a Ouija board: in a séance with many spirits, it
 moves to the one that has something to say.*
 
-MIT
+[MIT](LICENSE). Planchette ships libghostty and other open source software under their own
+licenses: [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md).

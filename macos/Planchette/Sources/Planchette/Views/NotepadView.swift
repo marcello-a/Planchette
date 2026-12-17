@@ -812,6 +812,10 @@ struct NotepadEditor: NSViewRepresentable {
             if parent.suggestion != found { parent.suggestion = found }
         }
 
+        /// The text (by `NotepadStyler.characterEdits`) and the folds the fences were last
+        /// coloured for (`updateFolds`).
+        private var foldColors: (edits: Int, folds: [NotepadFold])?
+
         /// Which blocks are folded: every closed one longer than two lines, but the one you are
         /// writing in and the ones opened by a click.
         func updateFolds() {
@@ -838,9 +842,16 @@ struct NotepadEditor: NSViewRepresentable {
                 layout.invalidateLayout(forCharacterRange: whole, actualCharacterRange: nil)
             }
             // The closing fence of a block that is not being written makes room for its label.
-            layout.removeTemporaryAttribute(.foregroundColor, forCharacterRange: whole)
-            for fold in folds where fold.state != .editing {
-                layout.addTemporaryAttribute(.foregroundColor, value: NSColor.clear, forCharacterRange: fold.close)
+            // Put again only when the text or the folds changed: a move of the caret, a
+            // drag of a selection and the second call of the same key (`refresh`, then the
+            // selection) used to clear and colour the whole text each time, and the layout
+            // manager then drew all of it again.
+            if foldColors?.edits != styler.characterEdits || foldColors?.folds != folds {
+                foldColors = (styler.characterEdits, folds)
+                layout.removeTemporaryAttribute(.foregroundColor, forCharacterRange: whole)
+                for fold in folds where fold.state != .editing {
+                    layout.addTemporaryAttribute(.foregroundColor, value: NSColor.clear, forCharacterRange: fold.close)
+                }
             }
             if textView.folds != folds {
                 textView.folds = folds
@@ -904,15 +915,27 @@ struct NotepadEditor: NSViewRepresentable {
         func updateRows() {
             guard let textView, let scroll, let layout = textView.layoutManager,
                   let container = textView.textContainer else { return }
-            layout.ensureLayout(for: container)
             let length = (textView.string as NSString).length
             let origin = textView.textContainerOrigin
             let clip = scroll.contentView
             let visibleTop = clip.bounds.minY
             let shown = clip.bounds.height
+            // Only what is shown and 40 pt around it (the rows below keep 20): the layout after
+            // it is not needed (layout is contiguous, so what is above is laid out anyway), and
+            // neither are the prompts outside it. This runs on every key and on every step of a
+            // scroll; mapping each prompt of a long pad to its line cost more the more it held.
+            let shownRect = textView.convert(clip.bounds, from: clip)
+                .offsetBy(dx: -origin.x, dy: -origin.y)
+                .insetBy(dx: 0, dy: -40)
+            layout.ensureLayout(forBoundingRect: shownRect, in: container)
+            let shownGlyphs = layout.glyphRange(forBoundingRect: shownRect, in: container)
+            let shownCharacters = layout.characterRange(forGlyphRange: shownGlyphs, actualGlyphRange: nil)
             let rows: [NotepadRow] = styler.prompts(returns: parent.appState.notepad.returnsPerPrompt).compactMap { line in
                 // A prompt in the folded part of a block has no row of its own to put buttons at.
                 guard line.range.location < length, !folding.isHidden(line.range.location) else { return nil }
+                // Its first line is where its buttons go: outside what is shown, no row.
+                guard line.range.location >= shownCharacters.location,
+                      line.range.location <= NSMaxRange(shownCharacters) else { return nil }
                 let glyph = layout.glyphIndexForCharacter(at: line.range.location)
                 let fragment = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
                 // Through the clip view: the text view need not sit at its top (it was seen at -255

@@ -11,6 +11,9 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 ### Added
 - **`todo.*` in the control API:** `planchette todo list|add|update|remove` reads and edits the
   to-do board, so a script can keep it in step with another tracker.
+- **New demo media:** the site and the README show short videos of the real app (a question
+  arrives and ⌘⇧K jumps to it, the notepad, the search, a durable terminal that survives ⌘Q), and a
+  demo video is ready for the launch.
 - **Support Planchette…** in the Help menu opens the project's Ko-fi page. Planchette stays free
   and open source; this is for anyone who wants to buy the developer a coffee.
 - **Live states for nine more coding agents:** Gemini CLI, Qwen Code, GitHub Copilot CLI, Grok,
@@ -20,8 +23,42 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
   Cline) is read off its screen. After a restart, each agent's conversation comes back with its
   own resume command (`gemini --resume <id>`, `codex resume <id>`, …); Mistral Vibe gets its
   scrollback back, as a plain shell does.
+- **About Planchette names the open source it is built on.** The About window links the source
+  code and the third-party notices; the licenses of libghostty and of the libraries, fonts and
+  themes it ships also come inside the app (`THIRD_PARTY_NOTICES.md`).
+- **A project site:** [marcello-a.github.io/Planchette](https://marcello-a.github.io/Planchette/),
+  and an install with Homebrew: `brew install --cask marcello-a/tap/planchette`.
+
+### Changed
+- The examples in Settings → Tabs and in the help use a neutral ticket key (`ABC-1902`).
+- **The search answers each key about 35 times faster.** It lowercased and split every field of
+  every terminal again for each key, through Unicode's tables: about 20 ms per key with 30
+  terminals. Plain ASCII text now skips those tables, and the fields are prepared once when the
+  search opens (about 2 ms): a key costs about 0.5 ms.
+- **Switching to another app costs the main thread less.** The workspace file (`state.json`) and
+  the usage counts are encoded and written in the background.
+- **The menu bar item redraws only when one of its numbers changes.** It redrew on every change
+  in the app (a terminal's title, a branch, a state) and drew a picture of itself again for each
+  display: with 40 terminals, almost half of the main thread's time while one terminal's title
+  changed. A title change now costs about half the CPU it did.
+- **Fewer redraws and wakeups:** a key in a terminal's find bar redraws only the bar, not the whole
+  window; a sidebar row that changes height no longer redraws the sidebar; a tool call that keeps a
+  terminal's state skips the dock badge and the visibility checks; an animated terminal title that
+  only changes its spinner is dropped earlier. The notepad places its buttons only for the prompts
+  you see, and lays out nothing below them, and colours its folded blocks again only when the text or the folds changed.
+- **Fewer background polls:** the branch poll slows to every 40 seconds while the app is in the
+  background, and switching back to the app after a few seconds away no longer looks up every pull
+  request again when the last full lookup is less than a minute old.
+- **A terminal that printed nothing since its last scrollback snapshot is read in full at most
+  every five minutes** when you switch apps, instead of every 15 seconds.
 
 ### Fixed
+- **Copy in the right-click menu works in durable terminals.** Text you selected with the mouse
+  belongs to tmux there, so the menu's Copy stayed greyed out. The menu and ⌘C now copy that
+  selection.
+- **The search shows its results again on macOS 27.** The list under the search field had no
+  height, so the search looked empty while Return still opened the first hit. The list now has the
+  height of its rows, up to the usual limit.
 - **A Cursor CLI or Grok terminal is no longer taken for Claude Code.** Both run Planchette's
   Claude hooks; Planchette now tells them apart by what the hooks send.
 - **A turn stopped with Esc in Droid or Auggie ends,** instead of showing running until the next
@@ -1030,7 +1067,7 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 - **A dev-server chip is the port, and it opens the real address.** The port
   comes from the OS, but the scheme and host only exist in what the server
   printed, so Planchette reads them off the terminal — the network address
-  first. Vite on `https://photo-frame-designer.myposter.de:8082` is now what a
+  first. Vite on `https://shop.example.test:8082` is now what a
   click gets, instead of a dead `http://localhost:8082`. The full URL and the
   serving process stay one hover away.
 
@@ -1233,7 +1270,7 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
   instead of per project, which costs no extra subprocesses.
 - **A notification row leads with the prompt and names its checkout by the
   branch.** The title is the branch from its ticket on
-  (`marcello/feat/NIE-1902-format-switch` → `NIE-1902-format-switch`) — the same
+  (`marcello/feat/ABC-1902-format-switch` → `ABC-1902-format-switch`) — the same
   lead-in on every branch one person makes is dropped. The middle line was the
   agent's own message ("Claude is waiting for your input"), which said what the
   state badge already says; it is the prompt now, up to two lines, ending before
@@ -1396,7 +1433,7 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
   the rest: a modal that asks whether to restart is the wrong place to read
   twelve paragraphs. The notes come from the release body, which `release.sh` now
   fills from this file, so "what's new" has one source and cannot drift from it.
-- **Terminals name themselves.** A tab is now called `NIE-1902 · Add the format
+- **Terminals name themselves.** A tab is now called `ABC-1902 · Add the format
   switch`: the ticket of its checkout plus the task you last sent it, condensed
   to a sidebar-width label that cuts at a word boundary. Two terminals in one
   worktree used to show the identical branch ticket and nothing else; the half
@@ -1446,7 +1483,7 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 
 ### Added
 - **Projects can live in named folders.** A folder is a collapsible, colorable box
-  over the projects in one window's sidebar ("myposter", "side"), and it carries
+  over the projects in one window's sidebar ("acme", "side"), and it carries
   the attention counts of everything inside it — so a closed folder still tells
   you whether something in there needs you. A project moves with *Move to folder*
   in its context menu and can be reordered inside its folder; projects in no

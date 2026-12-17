@@ -456,7 +456,7 @@ extension AppState {
     }
 
     /// The project a review terminal joins: the one that already has a terminal
-    /// in this checkout, so a review in `4th-designer-library` sits with it.
+    /// in this checkout, so a review in `web-shop-2` sits with it.
     private func projectHolding(_ path: String) -> UUID? {
         sessions.values.first { ReviewRequests.isInside($0.currentDirectory, path) }?.groupID
     }

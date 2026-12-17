@@ -13,7 +13,7 @@ final class CompactProjectRowTests: XCTestCase {
 
     func testATrunkBranchShowsOnlyWhenAskedFor() {
         var details = SidebarDetails()
-        XCTAssertTrue(details.showsBranch("marcello/feat/NIE-2008-gallery"))
+        XCTAssertTrue(details.showsBranch("marcello/feat/ABC-2008-gallery"))
         for trunk in ["main", "master", "develop", "trunk"] {
             XCTAssertFalse(details.showsBranch(trunk), trunk)
         }
@@ -26,14 +26,14 @@ final class CompactProjectRowTests: XCTestCase {
 
     func testThePathShowsOnlyWhenItSaysSomethingTheNameDoesNot() {
         let details = SidebarDetails()
-        XCTAssertFalse(details.showsPath(directory: "/dev/mp/designer-library", projectName: "designer-library"))
-        XCTAssertFalse(details.showsPath(directory: "/dev/mp/Designer-Library", projectName: "designer-library"),
+        XCTAssertFalse(details.showsPath(directory: "/dev/work/web-shop", projectName: "web-shop"))
+        XCTAssertFalse(details.showsPath(directory: "/dev/work/Web-Shop", projectName: "web-shop"),
                        "case does not make it news")
-        XCTAssertTrue(details.showsPath(directory: "/dev/mp/designer-library.worktrees/NIE-2008",
-                                        projectName: "designer-library"))
+        XCTAssertTrue(details.showsPath(directory: "/dev/work/web-shop.worktrees/ABC-2008",
+                                        projectName: "web-shop"))
         var off = details
         off.set(.path, false)
-        XCTAssertFalse(off.showsPath(directory: "/dev/elsewhere", projectName: "designer-library"))
+        XCTAssertFalse(off.showsPath(directory: "/dev/elsewhere", projectName: "web-shop"))
     }
 
     func testStandardIsTheDefaultsSoExistingUsersLandOnIt() {

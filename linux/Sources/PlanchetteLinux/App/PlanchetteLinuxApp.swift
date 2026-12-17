@@ -172,7 +172,7 @@ final class PlanchetteLinuxApp {
             alert.addButton(withTitle: L10n.t(.cancel))
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
-        appState.saveNow()
+        appState.saveNow(wait: true)
         appState.saveScrollbacks(force: true)
         hookServer?.stop()
         g_application_quit(cast(raw(gtkApp)))

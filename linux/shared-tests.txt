@@ -21,4 +21,5 @@ TabSplitTests.swift
 TagListTests.swift
 TelemetryTests.swift
 TestSupport.swift
+ThirdPerformancePassTests.swift
 TodoBoardTests.swift

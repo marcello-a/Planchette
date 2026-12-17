@@ -17,8 +17,11 @@ struct SidebarView: View {
     @State private var dropTarget: UUID?
     /// Which gap a project drag would land in, updated as the pointer moves.
     @State private var dropSlot: DropSlot?
-    /// Row heights, so a drop knows which half of a row the pointer is in.
-    @State private var rowHeights: [UUID: CGFloat] = [:]
+    /// Row heights, so a drop knows which half of a row the pointer is in. A
+    /// reference, not a value: only a drop reads them, and a write to a value in
+    /// `@State` redrew the whole sidebar — every row reports its height when it
+    /// appears and again whenever a line comes or goes.
+    @State private var rowHeights = RowHeights()
     /// Projects whose terminal list is folded away. Ephemeral, like the
     /// multi-selection: a folder's state is worth persisting, a project you
     /// closed for a minute is not. Absent = expanded, which is the default the
@@ -1487,5 +1490,15 @@ struct MainTerminalMenuItem: View {
             appState.update(session.id) { $0.isMain.toggle() }
         }
         .help(L10n.t(.mainTerminalHelp))
+    }
+}
+
+/// Row heights by id, kept out of SwiftUI's view state on purpose (`rowHeights`).
+final class RowHeights {
+    private var heights: [UUID: CGFloat] = [:]
+
+    subscript(id: UUID) -> CGFloat? {
+        get { heights[id] }
+        set { heights[id] = newValue }
     }
 }

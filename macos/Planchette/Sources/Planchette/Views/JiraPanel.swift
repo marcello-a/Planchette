@@ -498,9 +498,18 @@ struct JiraHelpCard: View {
     private static let width: CGFloat = 380
     private static let steps: [LKey] = [.jiraHowStep1, .jiraHowStep2, .jiraHowStep3, .jiraHowStep4]
 
+    /// The Jira hint's GIF, read and decoded once: this body ran on every hover, and read and
+    /// decoded the file each time. Its own copy, not the hint card's: an animating image view
+    /// moves the frame of the image it shows, and two views on one image would share it.
+    @MainActor private static let image: NSImage? = {
+        guard let url = FeatureHintMedia.url(for: .jira), let image = NSImage(contentsOf: url),
+              image.size.width > 0 else { return nil }
+        return image
+    }()
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let url = FeatureHintMedia.url(for: .jira), let image = NSImage(contentsOf: url), image.size.width > 0 {
+            if let image = Self.image {
                 AnimatedImage(image: image, label: L10n.t(.jiraHowTitle))
                     .frame(width: Self.width, height: Self.width * image.size.height / image.size.width)
                     .clipShape(RoundedRectangle(cornerRadius: 6))

@@ -2,7 +2,7 @@ import XCTest
 @testable import Planchette
 
 final class ServerURLLookupsTests: XCTestCase {
-    private let vite = URL(string: "https://vite.myposter.de:8082")!
+    private let vite = URL(string: "https://app.example.test:8082")!
 
     func testANewPortIsDue() {
         XCTAssertTrue(ServerURLLookups().isDue(8082))

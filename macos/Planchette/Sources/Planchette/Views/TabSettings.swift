@@ -74,7 +74,7 @@ private struct TabExample: View {
         case .summary: "Gallery wall menu"
         case .lastPrompt: "Fix the menu spacing"
         case .firstPrompt: "Add a gallery wall"
-        case .ticketAndPrompt: "NIE-2008 · Fix spacing"
+        case .ticketAndPrompt: "ABC-2008 · Fix spacing"
         }
     }
 
@@ -86,7 +86,7 @@ private struct TabExample: View {
                 Text("work/gallery").font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             if layout.showsBranch {
-                BranchText(branch: "marcello/feat/NIE-2008-gallery-menu", trim: appState.sidebarDetails.branchTrim)
+                BranchText(branch: "marcello/feat/ABC-2008-gallery-menu", trim: appState.sidebarDetails.branchTrim)
                     .frame(maxWidth: 110, alignment: .leading)
             }
             if layout.showsTags { TagChips(tags: ["review"]) }

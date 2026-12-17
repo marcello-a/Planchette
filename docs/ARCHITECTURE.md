@@ -32,7 +32,9 @@ external runtime dependency beyond Apple frameworks and the user's `claude` CLI.
 `AppState` is the only mutable source of truth (`@MainActor`, `ObservableObject`).
 Views read from it and mutate through its methods; every mutation calls
 `scheduleSave()` (1s debounce) which writes `PersistedState` to
-`state.json` atomically.
+`state.json` atomically. The snapshot is taken on the main thread; `StateWriter`
+encodes and writes it on a serial queue of its own, so saves land in order, and
+quit (`saveNow(wait: true)`) waits until the file is on disk.
 
 `PersistedState` (in `Models.swift`) is `Codable` with **hand-written,
 backward-compatible decoding**: every field added after v1 uses
@@ -268,6 +270,10 @@ terminal's environment can name a dead instance, so the hook falls back to
 session. The inbox, menu-bar badge, and quick switcher are all just sorted views
 over these states (favorites first, `asking` before `done`, longest-waiting
 first). Focusing an `asking`/`done` terminal clears it.
+The menu-bar badge does not watch `AppState` itself: `MenuBarStore` reads
+`AppState.menuBarCounts` once per turn of the main queue after a publish and
+publishes only a change, because the status item redraws a picture of itself
+for every display on each update.
 
 **The forwarder is native; the script is its fallback.** Claude Code runs
 `~/.planchette/planchette-hook` on every hook event of every agent — each tool call
@@ -366,7 +372,8 @@ speaks up) clears it and posts the reminder.
 The search (`QuickSwitcherView`) works on a snapshot: `AppState.searchEntries()` copies
 what is known about every terminal when the sheet opens, and the ranking runs against
 that copy, so a state change while it is open cannot reorder the list under the user's
-hand. The ranking is `SearchRanking.swift`, pure and unit-tested: the query is split into
+hand. The copy's fields are split and folded once, when the sheet opens
+(`SearchRanking.prepare`), so a key only compares. The ranking is `SearchRanking.swift`, pure and unit-tested: the query is split into
 words, every word has to match (AND), and each word scores by the tier it reaches in its
 best field — whole word, start of a word, inside a word, initials, letters in order —
 times that field's weight: the title counts three times what a summary does, the
@@ -431,7 +438,8 @@ real app: `scripts/perf/notepad.py <binary> <scratch> gif` (with `HINT_GIF_OUT=h
 ## Find in a terminal
 
 ⌘F (Edit → Find…, Find Next, Find Previous) opens `TerminalFindBar` over the terminal in
-front; `AppState.finds` holds what each open bar knows (`TerminalFind`). Two engines
+front; `AppState.finds` holds what each open bar knows (`TerminalFind`). It lives in
+`FindStore`, which only the bar observes: the needle and the count change on every key. Two engines
 answer, chosen per terminal. A plain one is searched by libghostty (`start_search`,
 `search:<text>`, `navigate_search:next|previous`, `end_search` as binding actions on the
 surface), which highlights the matches and reports the count and the selected match
@@ -548,7 +556,10 @@ long the oldest unsaved change can wait — a trailing debounce alone never save
 while changes keep arriving less than a second apart. `saveNow` writes nothing when the encoded state equals the bytes
 it wrote last (it is asked on every resign and hide), and a scrollback snapshot is
 written only for a terminal whose text changed since its last one, whose file is
-missing, or at quit (a synchronous save always writes). A screen reading
+missing, or at quit (a synchronous save always writes). A terminal whose active area
+(its bottom screenful) is what it was at its last full read, less than five minutes
+ago, is not read at all (`TerminalRegistry.skipsSnapshot`): libghostty formats the
+whole buffer for a read. A screen reading
 whose viewport and rules are unchanged gives the kept verdict (`ScreenReadings`);
 everything after the verdict — `fromScreen`, `ScreenConfirmation` — still runs.
 

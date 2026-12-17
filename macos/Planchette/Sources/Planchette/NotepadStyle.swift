@@ -438,6 +438,7 @@ final class NotepadStyler: NSObject, NSTextStorageDelegate {
     func attach(to storage: NSTextStorage) {
         self.storage = storage
         storage.delegate = self
+        characterEdits += 1
         let ns = storage.string as NSString
         fences = NotepadStyle.fences(in: ns, lines: NSRange(location: 0, length: ns.length))
         pending = nil
@@ -470,6 +471,11 @@ final class NotepadStyler: NSObject, NSTextStorageDelegate {
     /// What the last draw covered — for tests, and to measure.
     private(set) var lastDrawn: NSRange?
 
+    /// Counts the edits of characters (and every new storage): equal counts, the same text. What
+    /// the pad draws over the text without storing it (the fold labels' room) is put again only
+    /// when this moved or the folds changed — not on every move of the caret.
+    private(set) var characterEdits = 0
+
     /// The range the edit being processed changed, as the storage reported it before the styler
     /// drew around it (`willProcessEditing`). What the styler draws there joins the storage's
     /// `editedRange`, and the text view puts the insertion point at the end of the range its
@@ -488,6 +494,7 @@ final class NotepadStyler: NSObject, NSTextStorageDelegate {
         guard !isDrawing else { return }
         characterEdit = nil
         if editedMask.contains(.editedCharacters) {
+            characterEdits += 1
             characterEdit = editedRange
             noteEdit(in: textStorage.string as NSString, range: editedRange, delta: delta)
             // Attributes changed here join the edit that is being processed: no editing round of our own.

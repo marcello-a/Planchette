@@ -10,6 +10,7 @@ struct QuickSwitcherView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var highlighted = 0
+    @State private var listHeight: CGFloat = 0
     @FocusState private var fieldFocused: Bool
 
     /// What the search knows, taken the moment the switcher opens. Ranking against
@@ -19,6 +20,8 @@ struct QuickSwitcherView: View {
     /// user never saw — opening the wrong terminal. Closed terminals drop out
     /// (`compactMap`); one created while the switcher is open simply isn't listed.
     @State private var snapshot: [SearchEntry] = []
+    /// The snapshot split and folded once, so a keystroke only compares.
+    @State private var prepared: [PreparedSearchEntry] = []
     @State private var hits: [SearchHit] = []
 
     private var results: [(hit: SearchHit, session: TerminalSession)] {
@@ -34,7 +37,7 @@ struct QuickSwitcherView: View {
                 .focused($fieldFocused)
                 .onSubmit { open(at: highlighted) }
                 .onChange(of: query) {
-                    hits = SearchRanking.rank(query, in: snapshot)
+                    hits = SearchRanking.rank(query, in: prepared)
                     highlighted = 0
                 }
             Divider()
@@ -54,8 +57,13 @@ struct QuickSwitcherView: View {
                                 .onTapGesture { open(at: index) }
                         }
                     }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
                 }
-                .frame(maxHeight: 320)
+                // A sheet sizes itself to the ideal height of what it holds, and a scroll view
+                // has none of its own: with only a maximum, the list collapsed to nothing on
+                // macOS 27 (Enter still opened the first hit nobody could see). So the list is
+                // as tall as its rows, up to 320.
+                .frame(height: min(listHeight, 320))
                 .onChange(of: highlighted) {
                     if let id = results[safe: highlighted]?.session.id { proxy.scrollTo(id) }
                 }
@@ -71,7 +79,8 @@ struct QuickSwitcherView: View {
         .onAppear {
             fieldFocused = true
             snapshot = appState.searchEntries()
-            hits = SearchRanking.rank(query, in: snapshot)
+            prepared = snapshot.map(SearchRanking.prepare)
+            hits = SearchRanking.rank(query, in: prepared)
         }
         .onKeyPress(.downArrow) {
             highlighted = min(highlighted + 1, max(results.count - 1, 0)); return .handled

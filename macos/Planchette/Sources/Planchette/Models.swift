@@ -674,7 +674,7 @@ struct TerminalSession: Identifiable, Codable, Equatable {
         aiTopic = try c.decodeIfPresent(String.self, forKey: .aiTopic)
     }
 
-    /// The terminal names itself: `NIE-1902 · Add the format switch` — the
+    /// The terminal names itself: `ABC-1902 · Add the format switch` — the
     /// ticket of its checkout plus the work it was given. A manual name always
     /// wins; below that it is ticket + work, where the work is the task from the
     /// last submitted prompt, or failing that the title the program reports.
@@ -696,7 +696,7 @@ struct TerminalSession: Identifiable, Codable, Equatable {
     }
 
     /// The ticket of the checkout this terminal sits in, when its branch names
-    /// one (`marcello/feat/NIE-123-x` → `NIE-123`).
+    /// one (`marcello/feat/ABC-123-x` → `ABC-123`).
     var ticket: String? { Titles.ticket(forDirectory: currentDirectory) }
 
     /// What names this terminal in a list that shows its path on the same row: a
@@ -943,7 +943,7 @@ struct SessionGroup: Identifiable, Codable, Equatable {
     }
 }
 
-/// A named box of projects in one window's sidebar ("myposter", "side"). It
+/// A named box of projects in one window's sidebar ("acme", "side"). It
 /// owns the order of the projects inside it; projects listed in no folder stay
 /// at the top level. Deliberately per window (`WindowModel.folders`): the
 /// sidebar is a per-window view, and moving a project to another window means
