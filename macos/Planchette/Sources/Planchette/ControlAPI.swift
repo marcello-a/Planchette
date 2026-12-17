@@ -33,6 +33,10 @@ enum ControlAPI {
         case projectList = "project.list"
         case notificationList = "notification.list"
         case reviewList = "review.list"
+        case todoList = "todo.list"
+        case todoAdd = "todo.add"
+        case todoUpdate = "todo.update"
+        case todoRemove = "todo.remove"
     }
 
     /// A parsed request: the command plus its raw arguments.
@@ -147,6 +151,64 @@ enum ControlAPI {
         }
         if let error = record.lastError { dict["error"] = error }
         return dict
+    }
+
+    /// One card of the to-do board. Stable keys; `lane` is the raw value.
+    static func describeTodo(_ item: TodoItem) -> [String: Any] {
+        var dict: [String: Any] = [
+            "id": item.id.uuidString, "text": item.text, "lane": item.lane.rawValue,
+            "created_at": iso.string(from: item.createdAt),
+        ]
+        if let note = item.note { dict["note"] = note }
+        if let link = item.link { dict["link"] = link }
+        if let id = item.groupID { dict["project_id"] = id.uuidString }
+        if let id = item.sessionID { dict["session"] = id.uuidString }
+        if let done = item.doneAt { dict["done_at"] = iso.string(from: done) }
+        return dict
+    }
+
+    /// Pure: `todo.add` / `todo.update` applied to the board. The card it touched, or why not.
+    static func applyTodo(_ request: Request, to board: inout TodoBoard, projects: Set<UUID>) -> Result<TodoItem, Failure> {
+        var lane: TodoLane?
+        if let raw = request.string("lane") {
+            guard let parsed = TodoLane(rawValue: raw) else {
+                let known = TodoLane.allCases.map(\.rawValue).joined(separator: ", ")
+                return .failure(Failure(message: "unknown lane \"\(raw)\". lanes: \(known)"))
+            }
+            lane = parsed
+        }
+        var link: String?
+        if let raw = request.string("link"), !raw.isEmpty {
+            guard let normalized = TodoLink.normalized(raw) else {
+                return .failure(Failure(message: "link is not an http(s) URL: \(raw)"))
+            }
+            link = normalized
+        }
+        let project = request.uuid("project_id")
+        if let project, !projects.contains(project) { return .failure(Failure(message: "no such project")) }
+
+        let id: UUID
+        if request.command == .todoAdd {
+            guard let text = request.string("text"), let item = board.add(text, groupID: project) else {
+                return .failure(Failure(message: "text is required"))
+            }
+            id = item.id
+        } else {
+            guard let given = request.uuid("id"), board.items.contains(where: { $0.id == given }) else {
+                return .failure(Failure(message: "no such todo"))
+            }
+            id = given
+            if let raw = request.string("text") {
+                guard let text = TodoBoard.cleaned(raw) else { return .failure(Failure(message: "text is empty")) }
+                board.update(id) { $0.text = text }
+            }
+            if let project { board.update(id) { $0.groupID = project; $0.sessionID = nil } }
+        }
+        // An empty string clears a note or a link.
+        if let note = request.string("note") { board.update(id) { $0.note = note.isEmpty ? nil : note } }
+        if request.string("link") != nil { board.update(id) { $0.link = link } }
+        if let lane { board.move(id, to: lane) }
+        return board.items.first { $0.id == id }.map { .success($0) } ?? .failure(Failure(message: "no such todo"))
     }
 
     @MainActor
@@ -307,6 +369,29 @@ enum ControlAPI {
                 "checked_at": checked,
                 "enabled": state.reviewsEnabled,
             ])
+
+        case .todoList:
+            var items = state.todos.items
+            if let raw = request.string("lane") { items = items.filter { $0.lane.rawValue == raw } }
+            return encode(ok: true, result: [
+                "todos": items.map(describeTodo), "enabled": state.todosEnabled,
+            ])
+
+        case .todoAdd, .todoUpdate:
+            var outcome: Result<TodoItem, Failure> = .failure(Failure(message: "no change"))
+            let projects = Set(state.groups.map(\.id))
+            state.updateTodos { outcome = applyTodo(request, to: &$0, projects: projects) }
+            switch outcome {
+            case .success(let item): return encode(ok: true, result: ["todo": describeTodo(item)])
+            case .failure(let failure): return encode(ok: false, error: failure.message)
+            }
+
+        case .todoRemove:
+            guard let id = request.uuid("id"), state.todos.items.contains(where: { $0.id == id }) else {
+                return encode(ok: false, error: "no such todo")
+            }
+            state.updateTodos { $0.remove(id) }
+            return encode(ok: true, result: ["removed": id.uuidString])
 
         case .sessionGet:
             guard let session = resolve(request, state: state) else {

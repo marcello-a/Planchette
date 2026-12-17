@@ -120,6 +120,10 @@ The CLI prints the whole JSON response on stdout, pretty-printed and key-sorted.
 | `project.list` | every project |
 | `notification.list` | the notifications panel, as data |
 | `review.list` | the Reviews panel, as data: the pull requests that wait for your review |
+| `todo.list` | the to-do board's cards |
+| `todo.add` | add a card |
+| `todo.update` | edit or move a card |
+| `todo.remove` | delete a card |
 
 ### session.list
 
@@ -340,6 +344,36 @@ the default in `skills/review-pr`, which the app installs when there is none. It
 the app share three files in `<state dir>/reviews/<owner>-<repo>-<number>/`:
 `findings.json` (the skill's findings), `decisions.json` (yours, written by the
 app on "Send review") and `sent.json` (the skill's receipt).
+
+### todo.list, todo.add, todo.update, todo.remove
+
+The to-do board (Settings → General → Panels → To-dos), so a script can keep it in step with
+another tracker. The commands work while the board is switched off too; `todo.list` says
+whether it is on (`enabled`).
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `id` | UUID string | the card (`update`, `remove`) |
+| `text` | string | the title, one line (required for `add`) |
+| `lane` | string | `queued` · `running` · `waiting` · `done`; for `list`, only that lane |
+| `note` | string | the note; empty clears it |
+| `link` | string | an http(s) link; empty clears it |
+| `project_id` | UUID string | the project the card is about |
+
+```bash
+id=$("$PLANCHETTE_CLI" todo add --text "Write the release notes" | jq -r .result.todo.id)
+"$PLANCHETTE_CLI" todo update --id "$id" --lane done
+```
+
+`todo.list` returns `{"todos": [...], "enabled": bool}`, in board order; `add` and `update`
+return `{"todo": {...}}`, `remove` returns `{"removed": id}`. Each todo:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id`, `text`, `lane` | | the card |
+| `note`, `link` | string | absent when not set |
+| `project_id`, `session` | UUID string | the project and terminal it points at (absent if none) |
+| `created_at`, `done_at` | string | ISO 8601; `done_at` only while in `done` |
 
 ## Objects
 

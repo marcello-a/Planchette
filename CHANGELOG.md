@@ -9,6 +9,8 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 ## [Unreleased]
 
 ### Added
+- **`todo.*` in the control API:** `planchette todo list|add|update|remove` reads and edits the
+  to-do board, so a script can keep it in step with another tracker.
 - **New demo media:** the site and the README show short videos of the real app (a question
   arrives and ⌘⇧K jumps to it, the notepad, the search, a durable terminal that survives ⌘Q), and a
   demo video is ready for the launch.
