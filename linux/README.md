@@ -64,9 +64,11 @@ where the Latin letters are (`ShortcutKeys`).
 | Find in a terminal | Onboarding and feature hints |
 | Durable terminals (tmux), restore with scrollback and `claude --resume` | Auto-update (no updater: install the next tarball) |
 | Control API and the `planchette` CLI, the native hook forwarder | Telemetry (off: it only runs from a packaged macOS app) |
-| | Flatpak package; see the [sandbox integration blockers](packaging/flatpak/README.md) |
 | Dev-server links (`/proc/net/tcp`), branches and PRs, AI summaries, sleeping idle Claudes | Import from iTerm2 / Terminal.app (AppleScript) |
 | IDEs: VS Code, Cursor, Windsurf, Zed, JetBrains, Sublime (by their launchers) | A finished shell command (OSC 133) — see below |
+
+**Flatpak.** A Flatpak package is still pending. See the
+[sandbox integration blockers](packaging/flatpak/README.md).
 
 **A finished shell command.** On macOS libghostty reports OSC 133 `D;<status>`, which
 ends `running`/`waiting` when the foreground program exits without a hook (a killed
