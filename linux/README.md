@@ -67,6 +67,9 @@ where the Latin letters are (`ShortcutKeys`).
 | Dev-server links (`/proc/net/tcp`), branches and PRs, AI summaries, sleeping idle Claudes | Import from iTerm2 / Terminal.app (AppleScript) |
 | IDEs: VS Code, Cursor, Windsurf, Zed, JetBrains, Sublime (by their launchers) | A finished shell command (OSC 133) — see below |
 
+**Flatpak.** A Flatpak package is still pending. See the
+[sandbox integration blockers](packaging/flatpak/README.md).
+
 **A finished shell command.** On macOS libghostty reports OSC 133 `D;<status>`, which
 ends `running`/`waiting` when the foreground program exits without a hook (a killed
 agent). VTE 0.76 (Ubuntu 24.04) does not expose it; VTE 0.78 does (`termprops`). Until
