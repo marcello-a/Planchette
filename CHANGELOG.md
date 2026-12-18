@@ -12,7 +12,8 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 - **Todoist sync for the to-do board:** paste a Todoist token and a filter (Settings → General →
   Panels). The filter's tasks show up as cards. Moving a card to Done closes its task, and moving
   it back reopens it. A new card becomes a task, and renaming a card renames the task. A task you
-  reopen in Todoist takes its card out of Done, and a card you delete stays away.
+  reopen in Todoist takes its card out of Done, and a card you delete stays away. A change that
+  does not reach Todoist (offline, for example) goes again with the next sync.
 - **`todo.*` in the control API:** `planchette todo list|add|update|remove` reads and edits the
   to-do board, so a script can keep it in step with another tracker.
 - **New demo media:** the site and the README show short videos of the real app (a question

@@ -10,11 +10,23 @@ extension AppState {
         Keychain.read(service: TodoistSync.keychainService, account: TodoistSync.keychainAccount) ?? ""
     }
 
-    var todoistActive: Bool {
-        todosEnabled && !todoistFilter.trimmingCharacters(in: .whitespaces).isEmpty && !SupportPaths.isIsolated
+    /// Whether a token is saved. Read from the Keychain once, because every change of the board
+    /// asks `todoistActive`; `TodoistSettings` sets it when it saves a token.
+    var todoistHasToken: Bool {
+        if let known = todoistTokenKnown { return known }
+        let has = !todoistToken.isEmpty
+        todoistTokenKnown = has
+        return has
     }
 
-    /// Poll while the board and a filter are set, stop otherwise. Called from `init` too.
+    /// The board, a filter and a token: without a token there is nothing to poll and no push
+    /// could arrive.
+    var todoistActive: Bool {
+        todosEnabled && !todoistFilter.trimmingCharacters(in: .whitespaces).isEmpty && !SupportPaths.isIsolated
+            && todoistHasToken
+    }
+
+    /// Poll while the board, a filter and a token are set, stop otherwise. Called from `init` too.
     func updateTodoistPolling() {
         todoistTimer?.invalidate()
         todoistTimer = nil
@@ -47,11 +59,13 @@ extension AppState {
             updateTodos(push: false) { $0 = board }
             for push in retry { await sendTodoist(push, token: token) }
             // The cards whose task is outside the filter, each at most once an hour.
+            let askedAt = Date()
             var states: [String: TodoistTaskState] = [:]
             for id in missing {
                 if let state = await Self.taskState(id, token: token) { states[id] = state }
             }
-            if !states.isEmpty { updateTodos(push: false) { $0.settleTodoist(states) } }
+            let busy = todoistBusy
+            if !states.isEmpty { updateTodos(push: false) { $0.settleTodoist(states, askedAt: askedAt, busy: busy) } }
         } else if case .failure(let error) = answer {
             failure = error
         }
@@ -82,35 +96,46 @@ extension AppState {
         updateTodoistPolling()
     }
 
+    /// One push. Confirmed: the card stops waiting for it. Failed: it stays pending and the next
+    /// poll sends it again (`mergeTodoist`). Rejected for good: the card stops waiting, and the
+    /// next answers about the task decide.
     private func sendTodoist(_ push: TodoistPush, token: String) async {
-        switch push {
-        case .close(let id): todoistBusy.closing.insert(id)
-        case .create(let card, _): todoistBusy.creating.insert(card)
-        case .reopen, .rename: break
-        }
+        todoistBusy.begin(push)
         var answer: Data?
+        var status: Int?
         if !token.isEmpty,
-           let (data, response) = try? await todoistSession.data(for: TodoistSync.request(for: push, token: token)),
-           (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) == true {
+           let (data, response) = try? await todoistSession.data(for: TodoistSync.request(for: push, token: token)) {
             answer = data
+            status = (response as? HTTPURLResponse)?.statusCode
         }
-        switch push {
-        case .close(let id):
-            todoistBusy.closing.remove(id)
-            // Confirmed: no retry, and an open task in a later answer is a reopen (or a
-            // recurring task's next date). Failed: the next poll sends it again.
-            if answer != nil { updateTodos(push: false) { $0.todoistClosed(id, at: Date()) } }
-        case .create(let card, _):
-            todoistBusy.creating.remove(card)
-            // A new card learns its task, so the next poll does not add it a second time.
-            if let data = answer, let task = TodoistSync.parseTask(data) {
+        todoistBusy.end(push)
+        let now = Date()
+        switch TodoistSync.outcome(status: status) {
+        case .done:
+            switch push {
+            // An open task in a later answer is a reopen (or a recurring task's next date).
+            case .close(let id): updateTodos(push: false) { $0.todoistClosed(id, at: now) }
+            case .reopen(let id): updateTodos(push: false) { $0.todoistReopened(id, at: now) }
+            case .rename(let id, let content): updateTodos(push: false) { $0.todoistRenamed(id, to: content, at: now) }
+            case .create(let card, _):
+                // A new card learns its task, so the next poll does not add it a second time.
+                guard let data = answer, let task = TodoistSync.parseTask(data) else {
+                    // The task exists, only its id is unknown: sent again it would be there twice.
+                    // A poll links it by its title if the filter holds it.
+                    updateTodos(push: false) { $0.todoistRejected(push) }
+                    Log.error("todoist.create_unreadable", "\(push)")
+                    return
+                }
                 var closes = false
                 updateTodos(push: false) { closes = $0.todoistCreated(card: card, task: task) }
                 if closes { sendTodoist([.close(task.id)]) }
             }
-        case .reopen, .rename: break
+        case .rejected:
+            updateTodos(push: false) { $0.todoistRejected(push) }
+            Log.error("todoist.push_rejected", "\(push) → \(status ?? 0)")
+        case .failed:
+            Log.error("todoist.push_failed", "\(push)")
         }
-        if answer == nil { Log.error("todoist.push_failed", "\(push)") }
     }
 
     nonisolated static func fetchTodoist(token: String, filter: String) async -> Result<[TodoistTask], TodoistError> {

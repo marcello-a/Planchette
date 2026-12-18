@@ -73,6 +73,18 @@ struct TodoItem: Identifiable, Codable, Equatable {
     var todoistClosedAt: Date?
     /// When Todoist last said the task is open but outside the filter: asked again after an hour.
     var todoistLookedUpAt: Date?
+    /// A card typed here whose task Todoist has not made yet: a create that failed is sent again.
+    var todoistCreatePending = false
+    /// The card left `done` here and Todoist has not confirmed the reopen yet: a reopen that
+    /// failed is sent again, and no answer that the task is closed puts the card back in `done`.
+    var todoistReopenPending = false
+    /// When Todoist confirmed the board's reopen: a lookup sent before it is stale.
+    var todoistReopenedAt: Date?
+    /// The card was renamed here and Todoist has not confirmed it yet: the old name in an answer
+    /// does not overwrite the new one, and a rename that failed is sent again.
+    var todoistRenamePending = false
+    /// When Todoist confirmed the board's rename: the old name in an answer fetched before it is stale.
+    var todoistRenamedAt: Date?
 
     init(id: UUID = UUID(), text: String, lane: TodoLane = .queued, createdAt: Date = Date()) {
         self.id = id
@@ -99,6 +111,11 @@ struct TodoItem: Identifiable, Codable, Equatable {
         todoistClosePending = (try? c.decodeIfPresent(Bool.self, forKey: .todoistClosePending)) ?? false
         todoistClosedAt = try? c.decodeIfPresent(Date.self, forKey: .todoistClosedAt)
         todoistLookedUpAt = try? c.decodeIfPresent(Date.self, forKey: .todoistLookedUpAt)
+        todoistCreatePending = (try? c.decodeIfPresent(Bool.self, forKey: .todoistCreatePending)) ?? false
+        todoistReopenPending = (try? c.decodeIfPresent(Bool.self, forKey: .todoistReopenPending)) ?? false
+        todoistReopenedAt = try? c.decodeIfPresent(Date.self, forKey: .todoistReopenedAt)
+        todoistRenamePending = (try? c.decodeIfPresent(Bool.self, forKey: .todoistRenamePending)) ?? false
+        todoistRenamedAt = try? c.decodeIfPresent(Date.self, forKey: .todoistRenamedAt)
     }
 }
 

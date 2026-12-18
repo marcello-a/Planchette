@@ -60,6 +60,8 @@ final class AppState: ObservableObject {
     /// The Todoist requests on their way (`TodoistBusy`); not persisted.
     var todoistBusy = TodoistBusy()
     var todoistTimer: Timer?
+    /// Whether the Keychain holds a Todoist token; `nil` until first asked (`todoistHasToken`).
+    var todoistTokenKnown: Bool?
     /// Settings → General → Panels: the dev-server port chips. Off skips the listening-socket sweep and the
     /// scrollback search for announced URLs, which a machine full of non-HTTP listeners (port-forwards,
     /// agents' own sockets) pays every tick for nothing.

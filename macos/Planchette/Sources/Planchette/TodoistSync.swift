@@ -26,6 +26,16 @@ enum TodoistPush: Equatable {
     case rename(String, content: String)
 }
 
+enum TodoistPushOutcome: Equatable {
+    case done
+    /// Turned down for good: the task is gone, or Todoist will never take the request. Sending it
+    /// again changes nothing, so the card stops waiting for it.
+    case rejected
+    /// Offline, a timeout, a server error, too many requests, a token that may still be fixed:
+    /// the push stays pending and the next poll sends it again.
+    case failed
+}
+
 enum TodoistError: Error, Equatable {
     /// 401/403: the token is wrong or revoked.
     case unauthorized
@@ -74,6 +84,14 @@ enum TodoistSync {
 
     static func error(status: Int) -> TodoistError {
         status == 401 || status == 403 ? .unauthorized : .failed
+    }
+
+    /// What the answer to a push means; `nil` is no answer at all.
+    static func outcome(status: Int?) -> TodoistPushOutcome {
+        guard let status else { return .failed }
+        if (200..<300).contains(status) { return .done }
+        if (400..<500).contains(status), ![401, 403, 408, 429].contains(status) { return .rejected }
+        return .failed
     }
 
     static func parseTask(_ object: Any) -> TodoistTask? {
@@ -135,18 +153,40 @@ enum TodoistTaskState: Equatable {
     }
 }
 
-/// The requests still on their way, which a poll must not answer for: a close in flight is not
-/// sent again, a card whose create is in flight is matched by its title even in `done`.
+/// The requests still on their way, which a poll must not answer for: a push in flight is not
+/// sent again, a card whose create is in flight is matched by its title even in `done`, and a
+/// lookup does not undo a reopen in flight.
 struct TodoistBusy: Equatable {
     var closing: Set<String> = []
     var creating: Set<UUID> = []
+    var reopening: Set<String> = []
+    var renaming: Set<String> = []
+
+    mutating func begin(_ push: TodoistPush) {
+        switch push {
+        case .close(let id): closing.insert(id)
+        case .create(let card, _): creating.insert(card)
+        case .reopen(let id): reopening.insert(id)
+        case .rename(let id, _): renaming.insert(id)
+        }
+    }
+
+    mutating func end(_ push: TodoistPush) {
+        switch push {
+        case .close(let id): closing.remove(id)
+        case .create(let card, _): creating.remove(card)
+        case .reopen(let id): reopening.remove(id)
+        case .rename(let id, _): renaming.remove(id)
+        }
+    }
 }
 
 extension TodoBoard {
     /// Todoist's answer for the filter, fetched at `fetchedAt`, into the board. New tasks queue
     /// up, renamed ones are renamed, a task open again under a done card takes the card out of
-    /// `done`. Returns the closes to send again (they failed) and the open cards whose task is
-    /// outside the filter and due for a lookup (`TodoistTaskState`).
+    /// `done`. Returns the pushes to send again (they failed: a close, a reopen, a rename, a
+    /// create) and the open cards whose task is outside the filter and due for a lookup
+    /// (`TodoistTaskState`).
     mutating func mergeTodoist(_ tasks: [TodoistTask], fetchedAt: Date, busy: TodoistBusy = TodoistBusy(),
                                now: Date = Date()) -> (retry: [TodoistPush], missing: [String]) {
         let seen = Set(tasks.map(\.id))
@@ -157,15 +197,21 @@ extension TodoBoard {
         var retry: [TodoistPush] = []
         for task in tasks where !todoistSkipped.contains(task.id) {
             guard let text = Self.cleaned(task.content) else { continue }
-            // A card typed here whose create is still in flight, or one from before the sync. A
-            // done card only while its own create is in flight: an old title that matches says
-            // nothing about a task made since.
+            // A card typed here whose create is in flight or failed, or one from before the sync.
+            // A done card only in the first case: an old title that matches says nothing about a
+            // task made since.
             if synced[task.id] == nil, let local = items.firstIndex(where: {
-                $0.todoistID == nil && $0.text == text && ($0.lane != .done || busy.creating.contains($0.id))
+                $0.todoistID == nil && $0.text == text
+                    && ($0.lane != .done || $0.todoistCreatePending || busy.creating.contains($0.id))
             }) {
                 items[local].todoistID = task.id
+                items[local].todoistCreatePending = false
                 items[local].link = items[local].link ?? task.url
-                if items[local].lane == .done { items[local].todoistClosePending = true }
+                if items[local].lane == .done {
+                    items[local].todoistClosePending = true
+                    // A create in flight closes the task when its answer comes (`todoistCreated`).
+                    if !busy.creating.contains(items[local].id) { retry.append(.close(task.id)) }
+                }
                 continue
             }
             guard let card = synced[task.id] else {
@@ -188,40 +234,87 @@ extension TodoBoard {
                 // Reopened in Todoist, or a recurring task's next date: the card follows it.
                 move(card.id, to: .queued, now: now)
                 update(card.id) { $0.todoistClosedAt = nil }
+            } else if card.todoistReopenPending {
+                // Open in the filter: the reopen arrived.
+                update(card.id) { $0.todoistReopenPending = false }
             }
-            if card.text != text { update(card.id) { $0.text = text } }
+            if card.text == text {
+                if card.todoistRenamePending { update(card.id) { $0.todoistRenamePending = false } }
+            } else if card.todoistRenamePending {
+                // The new name is on its way, or goes again below: the old one does not win.
+            } else if let renamed = card.todoistRenamedAt, fetchedAt < renamed {
+                // Fetched before Todoist confirmed the rename: stale.
+            } else {
+                update(card.id) { $0.text = text }
+            }
         }
+        // What failed before goes again, unless it is still on its way.
+        for item in items {
+            if item.todoistCreatePending, item.todoistID == nil, !busy.creating.contains(item.id) {
+                retry.append(.create(card: item.id, content: item.text))
+            }
+            guard let id = item.todoistID else { continue }
+            if item.lane != .done, item.todoistReopenPending, !busy.reopening.contains(id) {
+                retry.append(.reopen(id))
+            }
+            if item.todoistRenamePending, !busy.renaming.contains(id) {
+                retry.append(.rename(id, content: item.text))
+            }
+        }
+        // A card whose reopen is pending is not looked up: Todoist still says the task is closed.
         let missing = items.filter { item in
-            guard item.lane != .done, let id = item.todoistID, !seen.contains(id) else { return false }
+            guard item.lane != .done, !item.todoistReopenPending, let id = item.todoistID,
+                  !seen.contains(id), !busy.reopening.contains(id) else { return false }
             return item.todoistLookedUpAt.map { now.timeIntervalSince($0) >= TodoistSync.lookupInterval } ?? true
         }.compactMap(\.todoistID)
         return (retry, missing)
     }
 
-    /// The answers about tasks outside the filter: a finished task's card moves to `done`; an
-    /// open one keeps its link (a card typed here makes a task the filter may never hold) and is
-    /// asked about again in an hour. No answer changes nothing.
-    mutating func settleTodoist(_ states: [String: TodoistTaskState], now: Date = Date()) {
+    /// The answers about tasks outside the filter, asked from `askedAt` on: a finished task's
+    /// card moves to `done`; an open one keeps its link (a card typed here makes a task the filter
+    /// may never hold) and is asked about again in an hour. No answer changes nothing, and a
+    /// reopen of the board's (pending, in flight, or confirmed after the question) outranks a
+    /// "finished".
+    mutating func settleTodoist(_ states: [String: TodoistTaskState], askedAt: Date,
+                                busy: TodoistBusy = TodoistBusy(), now: Date = Date()) {
         for item in items where item.lane != .done {
             guard let id = item.todoistID, let state = states[id] else { continue }
             switch state {
-            case .finished: move(item.id, to: .done, now: now)
+            case .finished:
+                let reopened = item.todoistReopenPending || busy.reopening.contains(id)
+                    || item.todoistReopenedAt.map { $0 > askedAt } == true
+                if !reopened { move(item.id, to: .done, now: now) }
             case .open: update(item.id) { $0.todoistLookedUpAt = now }
             }
         }
     }
 
-    /// A close or a reopen about to go to Todoist: what the card has to remember of it.
+    /// A push about to go to Todoist: what the card has to remember of it until Todoist
+    /// confirms it.
     mutating func markTodoist(_ pushes: [TodoistPush]) {
         for push in pushes {
             switch push {
-            case .close(let task), .reopen(let task):
-                let closing = if case .close = push { true } else { false }
-                for index in items.indices where items[index].todoistID == task {
-                    items[index].todoistClosePending = closing
-                    items[index].todoistClosedAt = nil
+            case .create(let card, _):
+                if let index = items.firstIndex(where: { $0.id == card }) { items[index].todoistCreatePending = true }
+            case .close(let task):
+                changeTodoist(task) {
+                    $0.todoistClosePending = true
+                    $0.todoistClosedAt = nil
+                    $0.todoistReopenPending = false
+                    $0.todoistReopenedAt = nil
                 }
-            case .create, .rename: break
+            case .reopen(let task):
+                changeTodoist(task) {
+                    $0.todoistClosePending = false
+                    $0.todoistClosedAt = nil
+                    $0.todoistReopenPending = true
+                    $0.todoistReopenedAt = nil
+                }
+            case .rename(let task, _):
+                changeTodoist(task) {
+                    $0.todoistRenamePending = true
+                    $0.todoistRenamedAt = nil
+                }
             }
         }
     }
@@ -234,28 +327,71 @@ extension TodoBoard {
         }
     }
 
+    /// Todoist confirmed the board's reopen of `task`.
+    mutating func todoistReopened(_ task: String, at time: Date) {
+        for index in items.indices where items[index].todoistID == task && items[index].todoistReopenPending {
+            items[index].todoistReopenPending = false
+            items[index].todoistReopenedAt = time
+        }
+    }
+
+    /// Todoist confirmed the rename of `task` to `content`. A card renamed again meanwhile keeps
+    /// waiting for its newer name.
+    mutating func todoistRenamed(_ task: String, to content: String, at time: Date) {
+        for index in items.indices where items[index].todoistID == task && items[index].todoistRenamePending
+            && items[index].text == content {
+            items[index].todoistRenamePending = false
+            items[index].todoistRenamedAt = time
+        }
+    }
+
+    /// Todoist turned `push` down for good (`TodoistPushOutcome.rejected`): the card stops
+    /// waiting for it, and the next answers about the task decide.
+    mutating func todoistRejected(_ push: TodoistPush) {
+        switch push {
+        case .create(let card, _):
+            if let index = items.firstIndex(where: { $0.id == card }) { items[index].todoistCreatePending = false }
+        case .close(let task): changeTodoist(task) { $0.todoistClosePending = false }
+        case .reopen(let task): changeTodoist(task) { $0.todoistReopenPending = false }
+        case .rename(let task, _): changeTodoist(task) { $0.todoistRenamePending = false }
+        }
+    }
+
     /// Todoist made the task for a card typed here. Whether its close is due now (the card went
-    /// to `done` meanwhile). A card deleted meanwhile leaves its task skipped instead.
+    /// to `done` meanwhile). A card deleted meanwhile, or one a poll already linked to another
+    /// task of the same title, leaves the new task skipped instead.
     mutating func todoistCreated(card: UUID, task: TodoistTask) -> Bool {
-        guard let index = items.firstIndex(where: { $0.id == card }) else {
+        guard let index = items.firstIndex(where: { $0.id == card }),
+              items[index].todoistID == nil || items[index].todoistID == task.id else {
             todoistSkipped.insert(task.id)
             return false
         }
         items[index].todoistID = task.id
+        items[index].todoistCreatePending = false
         items[index].link = items[index].link ?? task.url
         let closes = items[index].lane == .done
         if closes { items[index].todoistClosePending = true }
         return closes
     }
 
-    /// Another token may be another account: no card keeps a task of the old one.
+    /// Another token may be another account: no card keeps a task of the old one, nor waits
+    /// for a push to it.
     mutating func forgetTodoist() {
         for index in items.indices {
             items[index].todoistID = nil
             items[index].todoistClosePending = false
             items[index].todoistClosedAt = nil
             items[index].todoistLookedUpAt = nil
+            items[index].todoistCreatePending = false
+            items[index].todoistReopenPending = false
+            items[index].todoistReopenedAt = nil
+            items[index].todoistRenamePending = false
+            items[index].todoistRenamedAt = nil
         }
         todoistSkipped = []
+    }
+
+    private mutating func changeTodoist(_ task: String, _ change: (inout TodoItem) -> Void) {
+        for index in items.indices where items[index].todoistID == task { change(&items[index]) }
     }
 }
