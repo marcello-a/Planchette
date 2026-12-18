@@ -474,3 +474,50 @@ private extension View {
             .background(Color.secondary.opacity(0.12), in: Capsule())
     }
 }
+
+/// Settings → General → Panels, under the board: the Todoist token and filter (`TodoistSync`).
+struct TodoistSettings: View {
+    @EnvironmentObject var appState: AppState
+    @State private var token = ""
+    @State private var result: String?
+
+    var body: some View {
+        SecureField(L10n.t(.todoistToken), text: $token)
+            .help(L10n.t(.jiraTokenHelp))
+            .onSubmit(saveToken)
+            .onChange(of: token) { _, _ in result = nil }
+        TextField(L10n.t(.todoistFilter), text: $appState.todoistFilter, prompt: Text(verbatim: "today | overdue"))
+            .help(L10n.t(.todoistFilterHelp))
+        HStack {
+            Button(L10n.t(.todoistSyncNow)) {
+                saveToken()
+                Task {
+                    switch await appState.syncTodoist() {
+                    case nil:
+                        result = L10n.t(.todoistSynced)
+                        Telemetry.count(.todoistSynced)
+                    case .unauthorized: result = L10n.t(.todoistErrorUnauthorized)
+                    case .failed: result = L10n.t(.todoistErrorFailed)
+                    }
+                }
+            }
+            .disabled(token.isEmpty || appState.todoistFilter.isEmpty || appState.todoistSyncing)
+            if appState.todoistSyncing { ProgressView().controlSize(.small) }
+            if let result { Text(result).font(.caption).foregroundStyle(.secondary) }
+            Spacer()
+            Link(L10n.t(.todoistCreateToken),
+                 destination: URL(string: "https://app.todoist.com/app/settings/integrations/developer")!)
+                .font(.caption)
+        }
+        .onAppear { token = appState.todoistToken }
+        .onDisappear(perform: saveToken)
+    }
+
+    private func saveToken() {
+        let old = appState.todoistToken
+        guard token != old else { return }
+        Keychain.write(token, service: TodoistSync.keychainService, account: TodoistSync.keychainAccount)
+        appState.todoistTokenKnown = !token.isEmpty
+        if old.isEmpty { appState.updateTodoistPolling() } else { appState.todoistTokenChanged() }
+    }
+}

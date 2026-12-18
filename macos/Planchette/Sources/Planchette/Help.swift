@@ -164,6 +164,7 @@ enum Help {
         Section(titleKey: .todos, entries: [
             Entry(.todosEnableTitle, .todosHelp, where: .helpWhereSettingsGeneral),
             Entry(.todoAutoDoneTitle, .todoAutoDoneHelp, where: .helpWhereSettingsGeneral),
+            Entry(.todoistFilter, .todoistFilterHelp, where: .helpWhereSettingsGeneral),
             Entry(.todos, .todosHelp, shortcut: "⌃⌘B", where: .helpWhereToolbar),
             Entry(.todoDragTitle, .todoDragHelp),
             Entry(.todoAddNote, .todoNoteHelp, where: .helpWhereContextMenu),

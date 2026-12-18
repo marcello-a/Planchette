@@ -62,6 +62,29 @@ struct TodoItem: Identifiable, Codable, Equatable {
     /// The PR of the card's terminal that was open while the card pointed at it — the only one
     /// of the terminal's PRs whose merge may finish the card (`finishMerged`).
     var watchedPR: String?
+    /// The Todoist task the card mirrors (`TodoistSync`).
+    var todoistID: String?
+    /// The card went to `done` here and Todoist has not confirmed the close yet: a close that
+    /// failed is sent again (`mergeTodoist`).
+    var todoistClosePending = false
+    /// When Todoist confirmed the board's close. An open task under the done card in an answer
+    /// fetched after it was reopened in Todoist (or is a recurring task's next date); one fetched
+    /// before it is stale.
+    var todoistClosedAt: Date?
+    /// When Todoist last said the task is open but outside the filter: asked again after an hour.
+    var todoistLookedUpAt: Date?
+    /// A card typed here whose task Todoist has not made yet: a create that failed is sent again.
+    var todoistCreatePending = false
+    /// The card left `done` here and Todoist has not confirmed the reopen yet: a reopen that
+    /// failed is sent again, and no answer that the task is closed puts the card back in `done`.
+    var todoistReopenPending = false
+    /// When Todoist confirmed the board's reopen: a lookup sent before it is stale.
+    var todoistReopenedAt: Date?
+    /// The card was renamed here and Todoist has not confirmed it yet: the old name in an answer
+    /// does not overwrite the new one, and a rename that failed is sent again.
+    var todoistRenamePending = false
+    /// When Todoist confirmed the board's rename: the old name in an answer fetched before it is stale.
+    var todoistRenamedAt: Date?
 
     init(id: UUID = UUID(), text: String, lane: TodoLane = .queued, createdAt: Date = Date()) {
         self.id = id
@@ -84,12 +107,24 @@ struct TodoItem: Identifiable, Codable, Equatable {
         doneAt = try c.decodeIfPresent(Date.self, forKey: .doneAt)
         autoDoneFor = try? c.decodeIfPresent(String.self, forKey: .autoDoneFor)
         watchedPR = try? c.decodeIfPresent(String.self, forKey: .watchedPR)
+        todoistID = try? c.decodeIfPresent(String.self, forKey: .todoistID)
+        todoistClosePending = (try? c.decodeIfPresent(Bool.self, forKey: .todoistClosePending)) ?? false
+        todoistClosedAt = try? c.decodeIfPresent(Date.self, forKey: .todoistClosedAt)
+        todoistLookedUpAt = try? c.decodeIfPresent(Date.self, forKey: .todoistLookedUpAt)
+        todoistCreatePending = (try? c.decodeIfPresent(Bool.self, forKey: .todoistCreatePending)) ?? false
+        todoistReopenPending = (try? c.decodeIfPresent(Bool.self, forKey: .todoistReopenPending)) ?? false
+        todoistReopenedAt = try? c.decodeIfPresent(Date.self, forKey: .todoistReopenedAt)
+        todoistRenamePending = (try? c.decodeIfPresent(Bool.self, forKey: .todoistRenamePending)) ?? false
+        todoistRenamedAt = try? c.decodeIfPresent(Date.self, forKey: .todoistRenamedAt)
     }
 }
 
 /// Every card, in one list: a lane's order is the order its cards have in `items`.
 struct TodoBoard: Codable, Equatable {
     var items: [TodoItem] = []
+    /// The Todoist tasks of cards deleted here: the sync does not bring them back while they stay
+    /// in the filter, and forgets them once they leave it (`mergeTodoist`).
+    var todoistSkipped: Set<String> = []
 
     init(items: [TodoItem] = []) {
         self.items = items
@@ -140,10 +175,16 @@ struct TodoBoard: Codable, Equatable {
     }
 
     mutating func remove(_ id: UUID) {
+        if let task = items.first(where: { $0.id == id })?.todoistID { todoistSkipped.insert(task) }
         items.removeAll { $0.id == id }
     }
 
     mutating func clearDone() {
+        // A close Todoist has not confirmed is sent again (`TodoistSync.pushes`); until then the
+        // open task must not come back as a new card.
+        for item in items where item.lane == .done && item.todoistClosePending {
+            if let task = item.todoistID { todoistSkipped.insert(task) }
+        }
         items.removeAll { $0.lane == .done }
     }
 
@@ -216,6 +257,7 @@ struct TodoBoard: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let raw = try c.decodeIfPresent([Lossy].self, forKey: .items) ?? []
         items = raw.compactMap(\.item)
+        todoistSkipped = (try? c.decodeIfPresent(Set<String>.self, forKey: .todoistSkipped)) ?? []
     }
 
     private struct Lossy: Decodable {

@@ -350,6 +350,9 @@ app on "Send review") and `sent.json` (the skill's receipt).
 The to-do board (Settings → General → Panels → To-dos), so a script can keep it in step with
 another tracker. The commands work while the board is switched off too; `todo.list` says
 whether it is on (`enabled`).
+With the Todoist sync on (Settings → General → Panels), a change made here goes to Todoist like
+one made on the board: a new card becomes a task, `done` closes it, leaving `done` reopens it, a
+new text renames it.
 
 | Argument | Type | Meaning |
 |---|---|---|

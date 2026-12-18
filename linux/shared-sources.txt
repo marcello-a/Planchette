@@ -68,3 +68,5 @@ RestoreCommand.swift
 WaitingTimeFormat.swift
 IDEs.swift
 TerminalEnvironment.swift
+TodoistSync.swift
+Todoist.swift
