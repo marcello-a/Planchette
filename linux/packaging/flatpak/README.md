@@ -21,22 +21,22 @@ host shell, installed agents or tools.
 
 ## Validation
 
-Flatpak Builder 1.4.8 parsed the manifest and verified the source downloads
-for x86_64 and aarch64. On Fedora 42 x86_64 the unpacked binary ran under
-Xvfb with the distribution's GTK 4 and VTE libraries. With a writable test
-home it installed the hook forwarder, wrote the socket pointer and listened
-on the corresponding Unix socket. The session bus was unavailable.
+Flatpak Builder 1.4.8 built and installed the x86_64 package with the GNOME
+50 SDK on Fedora 42. Flatpak 1.16.6 launched it under Xvfb and D-Bus. The
+aarch64 archive passed checksum verification only.
 
-This smoke test ran outside Flatpak. The test container blocked namespace
-creation by Bubblewrap, so building with the GNOME SDK, launching via
-`flatpak run`, and reaching the socket from the host remain unverified.
+| Check | Result |
+|---|---|
+| `flatpak run app.planchette.Planchette` | A 1280 × 800 Planchette window opened. The loader warned about missing libcurl version information. |
+| Hook installation | The app installed the forwarder and CLI under `~/.planchette` and updated `~/.claude/settings.json` inside the sandbox. Neither directory appeared in the test user's home outside it. |
+| Control socket | In the same sandbox, `~/.planchette/planchette session list` returned `ok: true` with an empty session list. The socket under `/tmp` was invisible outside. |
+| Terminal tools | Bash was available. The runtime had no `tmux`, `git` or `gh`. Host agents and durable sessions remain untested. |
 
 ## Host integrations that need a design
 
 The Linux app is not a standalone viewer. It starts shells and coding agents, uses
-`git`, `gh` and `tmux`, and installs hooks into the user's agent configuration. A
-Flatpak manifest that only unpacks the current tarball will not make those host-side
-integrations work automatically.
+`git`, `gh` and `tmux`, and installs hooks into the user's agent configuration. The
+preview keeps these operations inside the sandbox.
 
 | Integration | Current behavior | Flatpak question |
 |---|---|---|
