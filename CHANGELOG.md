@@ -9,6 +9,8 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 ## [Unreleased]
 
 ### Added
+- **Linux packaging:** a draft Flatpak manifest for the release tarball, with setup
+  instructions and a list of host integrations still to resolve.
 - **`todo.*` in the control API:** `planchette todo list|add|update|remove` reads and edits the
   to-do board, so a script can keep it in step with another tracker.
 - **New demo media:** the site and the README show short videos of the real app (a question

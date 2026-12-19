@@ -1,0 +1,42 @@
+app-id: app.planchette.Planchette
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: planchette-app
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+
+modules:
+  - name: vte
+    buildsystem: meson
+    config-opts:
+      - -Dgtk3=false
+      - -Dgtk4=true
+      - -Dgir=false
+      - -Dvapi=false
+      - -D_systemd=false
+    sources:
+      - type: archive
+        url: https://download.gnome.org/sources/vte/0.82/vte-0.82.0.tar.xz
+        sha256: b0718db3254730701b43bf5e113cbf8cdb2c14715d32ee1e8a707dc6eb70535f
+    cleanup:
+      - /bin
+      - /include
+      - /lib/pkgconfig
+
+  - name: planchette
+    buildsystem: simple
+    build-commands:
+      - cp -a bin libexec share /app/
+    sources:
+      - type: archive
+        only-arches: [x86_64]
+        url: https://github.com/marcello-a/Planchette/releases/download/v0.2.58/planchette-0.2.58-linux-x86_64.tar.gz
+        sha256: a8a172b71d89bc4b3e810dc802698224a9bee89b1a85cec758a7b39ecfb4db94
+      - type: archive
+        only-arches: [aarch64]
+        url: https://github.com/marcello-a/Planchette/releases/download/v0.2.58/planchette-0.2.58-linux-aarch64.tar.gz
+        sha256: 9e39942e209cfd7a6e7627477b0f97e5ad1a1ebea3a93c86c002779064ad471f

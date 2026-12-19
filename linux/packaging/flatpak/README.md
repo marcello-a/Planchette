@@ -1,15 +1,35 @@
-# Flatpak status
+# Flatpak preview
 
-There is no Flatpak manifest yet. This is a first pass at the integration blockers,
-not a claim that the Linux app works in a Flatpak sandbox. The current release is a
-relocatable tarball; its package layout is documented in the [Linux README](../../README.md).
+The draft manifest packages the Linux 0.2.58 release for x86_64 and aarch64.
+It builds VTE for GTK 4 and installs the release layout under `/app`. The
+desktop entry starts `planchette-app` directly. The host installer is never run.
 
-## What can stay in the sandbox
+## Try it on Linux
 
-The GTK window, its private application state, and the bundled UI resources can live in
-the Flatpak. The package will also need a pinned runtime that provides the Linux
-frontend's GTK 4, VTE for GTK 4, and libcurl dependencies. The existing tarball relies
-on those system libraries instead of bundling them.
+From this directory with Flathub configured for the current user, run
+
+```sh
+flatpak-builder --user --install-deps-from=flathub --install build app.planchette.Planchette.yml
+flatpak run app.planchette.Planchette
+```
+
+Check that the window opens and the application icon loads. Use a disposable
+project to test a terminal. The preview grants display, graphics and shared
+memory access only. It has no host-command bridge, network or home-directory
+grant. A terminal opened inside the sandbox cannot be assumed to use the
+host shell, installed agents or tools.
+
+## Validation
+
+Flatpak Builder 1.4.8 parsed the manifest and verified the source downloads
+for x86_64 and aarch64. On Fedora 42 x86_64 the unpacked binary ran under
+Xvfb with the distribution's GTK 4 and VTE libraries. With a writable test
+home it installed the hook forwarder, wrote the socket pointer and listened
+on the corresponding Unix socket. The session bus was unavailable.
+
+This smoke test ran outside Flatpak. The test container blocked namespace
+creation by Bubblewrap, so building with the GNOME SDK, launching via
+`flatpak run`, and reaching the socket from the host remain unverified.
 
 ## Host integrations that need a design
 
@@ -35,7 +55,3 @@ the logged-in user, so its scope needs an explicit decision. The
 [sandbox permission guide](https://docs.flatpak.org/en/latest/sandbox-permissions.html)
 recommends minimizing filesystem and D-Bus permissions; granting `host`, the full
 home directory, or an unfiltered session bus would sidestep the main isolation boundary.
-
-Before adding a manifest, settle the host-command bridge, the shared socket path, hook
-installation and cleanup, and how selected project paths reach host processes. Then
-build and test the package on Linux with only the permissions those choices require.
