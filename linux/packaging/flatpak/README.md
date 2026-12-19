@@ -1,22 +1,42 @@
-# Flatpak status
+# Flatpak preview
 
-There is no Flatpak manifest yet. This is a first pass at the integration blockers,
-not a claim that the Linux app works in a Flatpak sandbox. The current release is a
-relocatable tarball; its package layout is documented in the [Linux README](../../README.md).
+The draft manifest packages the Linux 0.2.58 release for x86_64 and aarch64.
+It builds VTE for GTK 4 and installs the release layout under `/app`. The
+desktop entry starts `planchette-app` directly. The host installer is never run.
 
-## What can stay in the sandbox
+## Try it on Linux
 
-The GTK window, its private application state, and the bundled UI resources can live in
-the Flatpak. The package will also need a pinned runtime that provides the Linux
-frontend's GTK 4, VTE for GTK 4, and libcurl dependencies. The existing tarball relies
-on those system libraries instead of bundling them.
+From this directory with Flathub configured for the current user, run
+
+```sh
+flatpak-builder --user --install-deps-from=flathub --install build app.planchette.Planchette.yml
+flatpak run app.planchette.Planchette
+```
+
+Check that the window opens and the application icon loads. Use a disposable
+project to test a terminal. The preview grants display, graphics and shared
+memory access only. It has no host-command bridge, network or home-directory
+grant. A terminal opened inside the sandbox cannot be assumed to use the
+host shell, installed agents or tools.
+
+## Validation
+
+Flatpak Builder 1.4.8 built and installed the x86_64 package with the GNOME
+50 SDK on Fedora 42. Flatpak 1.16.6 launched it under Xvfb and D-Bus. The
+aarch64 archive passed checksum verification only.
+
+| Check | Result |
+|---|---|
+| `flatpak run app.planchette.Planchette` | A 1280 × 800 Planchette window opened. The loader warned about missing libcurl version information. |
+| Hook installation | The app installed the forwarder and CLI under `~/.planchette` and updated `~/.claude/settings.json` inside the sandbox. Neither directory appeared in the test user's home outside it. |
+| Control socket | In the same sandbox, `~/.planchette/planchette session list` returned `ok: true` with an empty session list. The socket under `/tmp` was invisible outside. |
+| Terminal tools | Bash was available. The runtime had no `tmux`, `git` or `gh`. Host agents and durable sessions remain untested. |
 
 ## Host integrations that need a design
 
 The Linux app is not a standalone viewer. It starts shells and coding agents, uses
-`git`, `gh` and `tmux`, and installs hooks into the user's agent configuration. A
-Flatpak manifest that only unpacks the current tarball will not make those host-side
-integrations work automatically.
+`git`, `gh` and `tmux`, and installs hooks into the user's agent configuration. The
+preview keeps these operations inside the sandbox.
 
 | Integration | Current behavior | Flatpak question |
 |---|---|---|
@@ -35,7 +55,3 @@ the logged-in user, so its scope needs an explicit decision. The
 [sandbox permission guide](https://docs.flatpak.org/en/latest/sandbox-permissions.html)
 recommends minimizing filesystem and D-Bus permissions; granting `host`, the full
 home directory, or an unfiltered session bus would sidestep the main isolation boundary.
-
-Before adding a manifest, settle the host-command bridge, the shared socket path, hook
-installation and cleanup, and how selected project paths reach host processes. Then
-build and test the package on Linux with only the permissions those choices require.
