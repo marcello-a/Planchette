@@ -261,6 +261,7 @@ footer .origin { font-family: var(--serif); color: var(--ink); max-width: 40ch; 
 .doc h2 { font-size: 1.5rem; margin: 2.75rem 0 0.9rem; max-width: none; }
 .doc ul { max-width: var(--measure); padding-left: 1.2rem; }
 .doc li { margin-bottom: 0.45rem; }
+.doc address { font-style: normal; }
 
 /* ---------- small screens ---------- */
 

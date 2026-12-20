@@ -12,7 +12,7 @@ install the newest tarball.
 
 - **GitHub:** [open a private security advisory](https://github.com/marcello-a/Planchette/security/advisories/new)
   (Security → Report a vulnerability). This is the preferred way.
-- **E-mail:** marcello.alte@gmail.com, with "Planchette security" in the subject.
+- **E-mail:** alte.develop@gmail.com, with "Planchette security" in the subject.
 
 Please include the version (Planchette → About Planchette), the macOS or Linux version, what an attacker
 can do, and the steps to reproduce it.
