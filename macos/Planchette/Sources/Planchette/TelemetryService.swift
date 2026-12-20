@@ -421,7 +421,8 @@ extension AppState {
         snapshot.tagsInList = tagList.count
         snapshot.presets = presets.count
         snapshot.todos = todos.items.count
-        snapshot.openReviews = reviews.count
+        // Records stay when the mode is switched off; they are not open reviews then.
+        snapshot.openReviews = reviewsEnabled ? reviews.count : 0
         snapshot.aiEnabled = aiEnabled
         snapshot.durableDefault = durableTerminals
         snapshot.tmuxAvailable = Durable.isAvailable

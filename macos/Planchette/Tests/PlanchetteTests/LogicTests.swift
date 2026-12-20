@@ -4192,3 +4192,46 @@ final class PerformanceHelperTests: XCTestCase {
         XCTAssertEqual(ScreenDetector.detect(lines: lines, rules: [short, long, sameTail])?.ruleID, "same")
     }
 }
+
+final class ReminderTests: XCTestCase {
+    private let since = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @MainActor
+    private func due(_ state: AttentionState, muted: Bool = false, after seconds: TimeInterval,
+                     reminded: Bool = false) -> Bool {
+        AppState.reminderDue(state: state, muted: muted, since: since,
+                             now: since.addingTimeInterval(seconds), reminded: reminded)
+    }
+
+    // One reminder per spell for a question that waited the threshold. (Whether a project is a
+    // favorite is not an input any more; no test here can see a guard put back around the call.)
+    @MainActor
+    func testAQuestionThatWaitedTheThresholdIsRemindedOnce() {
+        let threshold = AppState.escalationThreshold
+        XCTAssertFalse(due(.waiting, after: threshold - 1))
+        XCTAssertTrue(due(.waiting, after: threshold))
+        XCTAssertFalse(due(.waiting, after: threshold, reminded: true), "once per spell")
+    }
+
+    // An error can be a shell command's exit 1: nothing waits for an answer, so no reminder.
+    // Muted covers snoozed, parked and the terminal in front of you.
+    @MainActor
+    func testOnlyAnOpenQuestionIsReminded() {
+        let threshold = AppState.escalationThreshold
+        XCTAssertFalse(due(.waiting, muted: true, after: threshold * 10))
+        for state in [AttentionState.error, .running, .ready, .free] {
+            XCTAssertFalse(due(state, after: threshold * 10), "\(state)")
+        }
+    }
+
+    // A question found by hand after a while offers ⌘⇧K; one answered while watching it arrive,
+    // one already read, or an error does not.
+    @MainActor
+    func testTheJumpHintFollowsAQuestionThatWaited() {
+        let after = AppState.jumpHintAfter
+        XCTAssertFalse(AppState.jumpHintDue(state: .waiting, seen: false, waited: after - 1))
+        XCTAssertTrue(AppState.jumpHintDue(state: .waiting, seen: false, waited: after))
+        XCTAssertFalse(AppState.jumpHintDue(state: .waiting, seen: true, waited: after * 10))
+        XCTAssertFalse(AppState.jumpHintDue(state: .error, seen: false, waited: after * 10), "only questions")
+    }
+}

@@ -1004,6 +1004,7 @@ struct InboxToolbarButton: View {
         }
         .toggleStyle(.button)
         .help(L10n.t(.notificationsPanelHelp))
+        .featureHint(.jumpToWaiting)
         // The number left the picture, not the information: a screen reader still hears it.
         .accessibilityValue(count > 0 ? "\(count)" : "")
     }

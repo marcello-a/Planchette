@@ -38,6 +38,17 @@ struct FeatureHintContent {
             return FeatureHintContent(title: .jiraHintTitle, body: .jiraHintBody, action: .jiraHintTry) { state in
                 if state.jira.open { state.completeHint(.jira) } else { state.toggleJiraPanel() }
             }
+        case .jumpToWaiting:
+            return FeatureHintContent(title: .jumpHintTitle, body: .jumpHintBody, action: .jumpHintTry) { state in
+                // The terminal just opened still waits: jump past it. Nothing else waits → reading
+                // the tip is as good as trying it.
+                let here = state.keyTerminalID()
+                if state.attentionQueue.contains(where: { $0.id != here }) {
+                    state.jumpToNextWaiting(excluding: here)
+                } else {
+                    state.completeHint(.jumpToWaiting)
+                }
+            }
         }
     }
 }

@@ -632,7 +632,7 @@ struct SidebarView: View {
         let chosen = group.color.color
         return Button {
             if let active = sessions.first(where: { $0.id == group.activeSessionID }) ?? sessions.first {
-                appState.select(session: active)
+                appState.select(session: active, byHand: true)
             } else {
                 appState.updateWindow(windowID) { $0.selectGroup(group.id) }
             }
@@ -1251,7 +1251,7 @@ struct SidebarView: View {
             .padding(.horizontal, 4)
             .contentShape(Rectangle())
         }
-        .onTapGesture { appState.select(session: session) }
+        .onTapGesture { appState.select(session: session, byHand: true) }
         // A tag of its own, which the selection never holds: without one the row takes the tag
         // of what contains it, and a selected project or folder painted all its terminals grey.
         // The tap above opens the terminal; the List does not select it.
@@ -1259,7 +1259,7 @@ struct SidebarView: View {
         .selectionDisabled()
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { appState.select(session: session) }
+        .accessibilityAction { appState.select(session: session, byHand: true) }
         .overlay(
             RoundedRectangle(cornerRadius: 5)
                 .strokeBorder(isActive ? session.state.tint : .clear, lineWidth: 1.5)

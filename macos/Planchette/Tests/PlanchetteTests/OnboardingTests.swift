@@ -105,6 +105,13 @@ final class OnboardingStateTests: XCTestCase {
         }
     }
 
+    // The card loops hints/<name>.gif: a picture that was never committed shows an empty card.
+    func testEveryHintHasItsPicture() {
+        for hint in FeatureHint.allCases {
+            XCTAssertNotNil(FeatureHintMedia.url(for: hint), "hints/\(hint.mediaName).gif")
+        }
+    }
+
     func testAStateFromBeforeHintsReadsAsAllDue() throws {
         let old = #"{"welcomeSeen":true,"durablePromptHidden":false,"notepadTried":true}"#.data(using: .utf8)!
         let state = try JSONDecoder().decode(OnboardingState.self, from: old)

@@ -8,6 +8,8 @@ enum FeatureHint: String, CaseIterable, Codable {
     case notepad
     case reviews
     case jira
+    /// ⌘⇧K: the terminal that asks, from anywhere. Raw value `jump` names the GIF.
+    case jumpToWaiting = "jump"
 
     /// The picture: `hints/<name>.gif` in the repository, `Contents/Resources/hints` in the app.
     var mediaName: String { rawValue }

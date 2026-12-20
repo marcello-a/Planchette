@@ -189,7 +189,7 @@ struct AttentionPanel: View {
 
         let unread = isUnread(session)
         return Button {
-            appState.select(session: session)
+            appState.select(session: session, byHand: true)
         } label: {
             PanelRow(
                 unread: unread, tint: session.state.tint,

@@ -443,6 +443,9 @@ final class AppState: ObservableObject {
 
     /// Sessions already reminded about — one reminder per waiting spell.
     private var escalatedIDs: Set<UUID> = []
+    /// Sessions whose question already had its banner: one per waiting spell. Claude Code sends
+    /// `PermissionRequest` and a `Notification` for the same dialog; without this, two banners.
+    private var notifiedIDs: Set<UUID> = []
     /// How long waiting/error may sit unanswered before the one reminder.
     static let escalationThreshold: TimeInterval = 10 * 60
     private var housekeepingTimer: Timer?
@@ -471,26 +474,47 @@ final class AppState: ObservableObject {
     private var lastDockBadge: String?
 
     /// Waiting/error longer than the threshold escalates exactly once per
-    /// spell: favorites get a reminder notification, everything else only
-    /// counts on in the badges. State changes reset the spell (see setState).
+    /// spell: one reminder notification, for every question that is not muted and
+    /// not in front of you. State changes reset the spell (see setState).
+    ///
+    /// It used to remind only in favorite projects. Telemetry showed no install had
+    /// a favorite, so nobody was reminded, and a quarter of the questions waited
+    /// more than five minutes.
     private func attentionHousekeeping() {
         sleepIdleClaude()
         checkSnoozeExpiry()
         expireDoneChecks()
         refreshDockBadge()
+        let now = Date()
         for session in sessions.values
-        where session.state.needsAttention && !isMuted(session)
-            && Date().timeIntervalSince(session.stateSince) >= Self.escalationThreshold
-            && !escalatedIDs.contains(session.id) {
+        where Self.reminderDue(state: session.state, muted: isMuted(session) || isVisible(session.id),
+                               since: session.stateSince, now: now,
+                               reminded: escalatedIDs.contains(session.id)) {
             escalatedIDs.insert(session.id)
-            guard group(of: session)?.favorite == true else { continue }
-            let minutes = Int(Date().timeIntervalSince(session.stateSince) / 60)
+            let minutes = Int(now.timeIntervalSince(session.stateSince) / 60)
             NotificationService.post(
                 title: "\(tabName(for: session)) — \(L10n.t(.waitingSince, minutes))",
                 body: session.lastMessage ?? session.state.label,
                 sessionID: session.id
             )
         }
+    }
+
+    /// Whether a terminal gets its one reminder now: it asks you (a question — an `error` can be
+    /// a shell command's exit 1, which waits for nobody), nothing silenced it and it is not in
+    /// front of you (`muted`), it has waited the threshold, and this spell has not reminded yet.
+    /// Pure, unit-tested.
+    nonisolated static func reminderDue(
+        state: AttentionState, muted: Bool, since: Date, now: Date, reminded: Bool
+    ) -> Bool {
+        state == .waiting && !muted && !reminded
+            && now.timeIntervalSince(since) >= escalationThreshold
+    }
+
+    /// Whether opening this terminal offers the ⌘⇧K hint: a question, still unread, that waited
+    /// long enough that the user was elsewhere and found it by hand. Pure, unit-tested.
+    nonisolated static func jumpHintDue(state: AttentionState, seen: Bool, waited: TimeInterval) -> Bool {
+        state == .waiting && !seen && waited >= jumpHintAfter
     }
 
     /// A done check older than `doneExpiry` goes back to free — read or not,
@@ -2071,6 +2095,7 @@ final class AppState: ObservableObject {
         turnGitRecord.forget(id)
         eagerLookups.forget(id)
         escalatedIDs.remove(id)
+        notifiedIDs.remove(id)
         aiAssist.forget(id)
         if let idx = groups.firstIndex(where: { $0.id == session.groupID }) {
             takeOut(id, ofGroupAt: idx)
@@ -2223,6 +2248,7 @@ final class AppState: ObservableObject {
             turnGitRecord.forget(sid)
             eagerLookups.forget(sid)
             escalatedIDs.remove(sid)
+            notifiedIDs.remove(sid)
             aiAssist.forget(sid)
         }
         groups.removeAll { $0.id == groupID }
@@ -2493,10 +2519,17 @@ final class AppState: ObservableObject {
         update(id) { $0.seen = false }
     }
 
-    func select(session: TerminalSession) {
+    /// Brings a terminal to the front. `byHand`: the user picked it in the sidebar, a tab, the
+    /// panel or an overview — not a banner click, ⌘⇧K, the control API or code.
+    func select(session: TerminalSession, byHand: Bool = false) {
         // A question raised while you looked elsewhere, opened now: how long it waited for you.
         if let current = sessions[session.id], current.state == .waiting, !current.seen {
-            Telemetry.count(Telemetry.waitAnswered(after: Date().timeIntervalSince(current.stateSince)))
+            let waited = Date().timeIntervalSince(current.stateSince)
+            Telemetry.count(Telemetry.waitAnswered(after: waited))
+            // Found by hand after a while: the moment ⌘⇧K would have saved the search.
+            if byHand, Self.jumpHintDue(state: current.state, seen: current.seen, waited: waited) {
+                offerHint(.jumpToWaiting)
+            }
         }
         markSeen(session.id)
         wakeClaude(session.id)
@@ -2767,12 +2800,18 @@ final class AppState: ObservableObject {
         focusSession(id)
     }
 
-    /// Jump to the most urgent waiting session (⌘⇧K).
-    func jumpToNextWaiting() {
-        guard let next = attentionQueue.first else { return }
+    /// Jump to the most urgent waiting session (⌘⇧K). `excluding`: a terminal not to jump to —
+    /// the hint's "Try it" skips the one the user has just opened.
+    func jumpToNextWaiting(excluding: UUID? = nil) {
+        guard let next = attentionQueue.first(where: { $0.id != excluding }) else { return }
         Telemetry.count(.jumpToWaiting)
+        completeHint(.jumpToWaiting)    // used: it needs no introduction any more
         select(session: next)
     }
+
+    /// How long a question waits before opening it by hand offers the ⌘⇧K hint: long enough
+    /// that the user was elsewhere, not a question answered while watching it arrive.
+    static let jumpHintAfter: TimeInterval = 30
 
     /// The project the key window shows.
     private func keyGroup() -> (window: WindowModel, group: SessionGroup?)? {
@@ -3401,6 +3440,7 @@ final class AppState: ObservableObject {
         let held: AttentionState? = state == requested ? nil : requested
         if heldByBackground[id] != held { heldByBackground[id] = held }
         if state != .waiting {
+            notifiedIDs.remove(id)      // the spell is over: the next question is news again
             screenRaisedIDs.remove(id)
             if openQuestions[id] != nil { openQuestions[id] = nil }
         }
@@ -3663,11 +3703,14 @@ final class AppState: ObservableObject {
         // Silent means silent: no banner while snoozed, and none at all from a
         // project that was parked.
         guard !isMuted(session) else { return }
-        // Only interrupt for favorites; side projects just queue in the inbox.
-        guard group(of: session)?.favorite == true else { return }
+        // Not for the terminal in front of you, and once per waiting spell (`notifiedIDs`).
+        guard !isVisible(sessionID), notifiedIDs.insert(sessionID).inserted else { return }
+        // Every project, not only favorites: telemetry found no install with a favorite set,
+        // so no question reached a user who looked elsewhere.
         NotificationService.post(
             title: "\(tabName(for: session)) \(L10n.t(.asks))",
-            body: message ?? "",
+            // `PermissionRequest` carries no message; the banner of the spell may be its.
+            body: message ?? session.lastMessage ?? session.state.label,
             sessionID: session.id
         )
     }
@@ -4136,6 +4179,13 @@ final class AppState: ObservableObject {
                 sessions[id]?.state = restored
                 sessions[id]?.stateSince = Date()
             }
+        }
+        // What the last run already announced is not news after a restart: the two sets live in
+        // memory only, and `stateSince` is saved, so an old question would be re-announced as
+        // "waiting for 1440 min" at every launch.
+        for (id, session) in sessions where session.state.needsAttention {
+            escalatedIDs.insert(id)
+            notifiedIDs.insert(id)
         }
         windows = state.windows
         // Legacy states (pre-multi-window) had a flat selectedGroupID.

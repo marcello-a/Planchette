@@ -94,7 +94,7 @@ struct OverviewTabRow: View {
 
     var body: some View {
         Button {
-            appState.select(session: session)
+            appState.select(session: session, byHand: true)
         } label: {
             HStack(alignment: .top, spacing: 8) {
                 SessionStateIcon(session: session)
