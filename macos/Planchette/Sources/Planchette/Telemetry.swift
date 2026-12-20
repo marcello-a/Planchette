@@ -191,6 +191,11 @@ enum TelemetryMetric: String, CaseIterable {
     case waitAnsweredUnder5m = "wait_answered_lt5m"
     case waitAnsweredUnder30m = "wait_answered_lt30m"
     case waitAnsweredOver30m = "wait_answered_gt30m"
+    /// `claude -p` attempts the app started (summaries, "Format with AI"), failed ones included.
+    /// A retry with fewer flags (`CommandLevel` fallback) is an attempt of its own. Failures are
+    /// `e_ai_assist_run_failed*`, `e_ai_assist_timeout` and `e_ai_assist_launch_failed` — not
+    /// `unparseable_output`, which is an answer from a working setup.
+    case aiRuns = "ai_runs"
 }
 
 /// The most of something at one time since the last report, sampled once a minute.

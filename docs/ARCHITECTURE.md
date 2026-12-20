@@ -255,7 +255,7 @@ entirely by **Claude Code hooks** (no output scraping):
 
 ```
 UserPromptSubmit → working
-Notification / PermissionRequest → asking   (+ notification for favorites)
+Notification / PermissionRequest → asking   (+ one banner per question, not for the terminal in front)
 Stop / SubagentStop → done
 SessionEnd → free
 ```

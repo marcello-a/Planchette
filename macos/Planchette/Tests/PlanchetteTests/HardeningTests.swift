@@ -1705,6 +1705,127 @@ final class AISummarizerHardeningTests: XCTestCase {
         }
     }
 
+    /// A temporary home with fake `claude` scripts that print a word each, removed afterwards.
+    private func fakeHome(_ fakes: [(dir: String, word: String)]) throws -> URL {
+        let home = FileManager.default.temporaryDirectory
+            .appendingPathComponent("planchette-claude-path-\(UUID().uuidString)")
+        for fake in fakes {
+            let bin = home.appendingPathComponent(fake.dir)
+            try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+            let file = bin.appendingPathComponent("claude")
+            try "#!/bin/sh\necho \(fake.word)\n".write(to: file, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        }
+        return home
+    }
+
+    /// The shell script of `level`, run as the app runs it but with `-c`, not `-lc`: a login shell
+    /// reads /etc/zprofile, whose path_helper adds /usr/local/bin — on a machine with a real
+    /// `claude` there, the test would start it.
+    private func run(_ level: AIAssist.CommandLevel, home: URL, path: String) throws -> Subprocess.Output {
+        let result = try XCTUnwrap(Subprocess.run(
+            "/bin/zsh", ["-c", AIAssist.shellScript(level: level)], timeout: 60, stderr: .capture,
+            environment: ["HOME": home.path, "PATH": path]))
+        XCTAssertFalse(result.timedOut)
+        return result
+    }
+
+    // The login shell of a GUI app reads ~/.zprofile, not ~/.zshrc, where the native installer
+    // puts ~/.local/bin: telemetry showed every summary of a Dock-started app ending in 127.
+    // Every level: the lean one carries quoted JSON and a quoted system prompt.
+    func testTheLoginShellFindsAClaudeInLocalBinWithoutTheUsersPath() throws {
+        let home = try fakeHome([(".local/bin", "found-the-fake")])
+        defer { try? FileManager.default.removeItem(at: home) }
+        for level in [AIAssist.CommandLevel.lean, .toolsOff, .plain] {
+            XCTAssertTrue(AIAssist.shellScript(level: level).hasSuffix("; " + AIAssist.claudeCommand(level: level)))
+            let result = try run(level, home: home, path: "/usr/bin:/bin")
+            XCTAssertEqual(result.status, 0, "\(level): \(String(decoding: result.stderr, as: UTF8.self))")
+            XCTAssertEqual(result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines), "found-the-fake")
+        }
+    }
+
+    // A claude the user's own PATH finds stays first: the fallback only fills a gap.
+    func testTheUsersOwnClaudeComesFirst() throws {
+        let home = try fakeHome([(".local/bin", "fallback"), ("own/bin", "users-own")])
+        defer { try? FileManager.default.removeItem(at: home) }
+        let result = try run(.plain, home: home, path: home.appendingPathComponent("own/bin").path + ":/usr/bin:/bin")
+        XCTAssertEqual(result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines), "users-own")
+    }
+
+    // Each cause is a key of its own in the report. `claude` prints its errors on stdout.
+    func testAFailedRunIsSortedByItsCause() {
+        XCTAssertEqual(RunFailure.of(status: 127, output: "", stderr: "zsh:1: command not found: claude"), .notFound)
+        XCTAssertEqual(RunFailure.of(status: 127, output: "", stderr: ""), .notFound)
+        XCTAssertEqual(RunFailure.of(status: 1, output: "Not logged in · Please run /login\n", stderr: ""), .auth)
+        XCTAssertEqual(RunFailure.of(status: 1, output: "Invalid API key · Fix external API key", stderr: ""), .auth)
+        XCTAssertEqual(RunFailure.of(status: 1, output: "Claude AI usage limit reached|1800000000", stderr: ""), .limit)
+        XCTAssertEqual(RunFailure.of(status: 1, output: "API Error: 529 {\"type\":\"overloaded_error\"}", stderr: ""), .limit)
+        XCTAssertEqual(RunFailure.of(status: 1, output: "API Error: Connection error.", stderr: ""), .network)
+        XCTAssertEqual(RunFailure.of(status: 1, output: "", stderr: "getaddrinfo ENOTFOUND api.anthropic.com"), .network)
+        XCTAssertEqual(RunFailure.of(status: 1, output: "", stderr: "Execution error"), .other)
+        XCTAssertEqual(RunFailure.of(status: 1, output: "", stderr: ""), .other)
+    }
+
+    // A broken line in ~/.zprofile prints "command not found" for another tool: what claude
+    // itself said decides, not the profile.
+    func testAProfileErrorDoesNotHideTheRealCause() {
+        let profile = "/Users/x/.zprofile:5: command not found: pyenv\n"
+        XCTAssertEqual(RunFailure.of(status: 1, output: "Not logged in · Please run /login", stderr: profile), .auth)
+        XCTAssertEqual(RunFailure.of(status: 1, output: "", stderr: profile), .other)
+    }
+
+    // An answer that ended well is an error only when it is one of claude's own error lines.
+    func testOnlyAnErrorLineCountsAsAFailedAnswer() {
+        XCTAssertEqual(RunFailure.ofAnswer("Not logged in · Please run /login\n"), .auth)
+        XCTAssertEqual(RunFailure.ofAnswer("\n  Not logged in\n"), .auth, "white space around it")
+        XCTAssertEqual(RunFailure.ofAnswer("Claude AI usage limit reached|1800000000"), .limit)
+        XCTAssertEqual(RunFailure.ofAnswer("API Error: 500 Internal server error"), .other)
+        for prose in [
+            "Die Session behebt ein Rate Limit im Upload",
+            "Agent fragt nach dem Login für Jira",
+            "Ich kann das nicht zusammenfassen, invalid api key wurde im Code behoben",
+            "Error: der Build schlägt fehl, Agent repariert den Import",
+            "",
+        ] {
+            XCTAssertNil(RunFailure.ofAnswer(prose), prose)
+        }
+        let line = "Not logged in · Please run /login"
+        let atLimit = line + " " + String(repeating: "x", count: 400 - line.count - 1)
+        XCTAssertEqual(RunFailure.ofAnswer(atLimit), .auth)
+        XCTAssertNil(RunFailure.ofAnswer(atLimit + "x"), "longer than an error line: prose")
+    }
+
+    // One verdict for all three callers: the summary pauses, the pad keeps its text.
+    func testTheVerdictOfARun() {
+        XCTAssertEqual(RunVerdict.of(status: 0, output: "Not logged in · Please run /login\n", stderr: ""), .failed(.auth))
+        XCTAssertEqual(RunVerdict.of(status: 0, output: " \n", stderr: ""), .failed(.empty))
+        XCTAssertEqual(RunVerdict.of(status: 1, output: "", stderr: "x"), .failed(.other))
+        XCTAssertEqual(RunVerdict.of(status: 0, output: "# Notes\n- one", stderr: ""), .answer("# Notes\n- one"))
+    }
+
+    // The summary is the first JSON object with a `summary`; an error that carries JSON is none.
+    func testTheSummaryIsReadOffTheAnswer() {
+        XCTAssertEqual(AIAssist.summary(fromAnswer: #"Hier: {"summary": "Upload repariert", "topic": "NIE-12"}"#),
+                       AIAssist.Condensed(summary: "Upload repariert", topic: "nie-12"))
+        XCTAssertNil(AIAssist.summary(fromAnswer: #"API Error: 529 {"type":"error","error":{"type":"overloaded_error"}}"#))
+        XCTAssertNil(AIAssist.summary(fromAnswer: "Die Session behebt ein Rate Limit im Upload"))
+    }
+
+    // The failure query in docs/TELEMETRY.md reads these columns: a renamed or swapped key zeroes one.
+    func testEachCauseIsCountedUnderTheColumnTheDocsQuery() {
+        let expected: [(RunFailure, String)] = [
+            (.notFound, "e_ai_assist_run_failed_not_found"), (.auth, "e_ai_assist_run_failed_auth"),
+            (.limit, "e_ai_assist_run_failed_limit"), (.network, "e_ai_assist_run_failed_network"),
+            (.empty, "e_ai_assist_run_failed_empty"), (.other, "e_ai_assist_run_failed"),
+        ]
+        for (failure, column) in expected {
+            _ = TelemetryCounter.shared.drain()
+            AIAssist.logFailure(failure, status: 1, output: "", stderr: "")
+            let columns = TelemetryCounter.shared.drain().errors.keys.map(TelemetryPayload.errorProperty)
+            XCTAssertEqual(columns.filter { $0.hasPrefix("e_ai_assist_run_failed") }, [column], "\(failure)")
+        }
+    }
+
     // A broken setup (logged out, offline) stops costing a `claude` run per turn.
     func testTheBreakerPausesAfterFailuresInARowAndRetriesLater() {
         var breaker = SummaryBreaker()

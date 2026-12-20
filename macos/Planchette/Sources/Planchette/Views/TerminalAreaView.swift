@@ -281,7 +281,7 @@ struct TerminalAreaView: View {
                     .overlay(alignment: .leading) { insertionMarker(dropBefore == tabKey) }
                     .onTapGesture {
                         clickedTab = tabKey
-                        appState.select(session: landing ?? session)
+                        appState.select(session: landing ?? session, byHand: true)
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityAddTraits(.isButton)

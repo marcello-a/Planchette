@@ -87,7 +87,7 @@ and `crashesPerReport` — to slow or stop the reports without a new build. Not 
 | `windows`, `folders`, `projects`, `parked_projects`, `worktree_projects` | Counts |
 | `tabs`, `split_tabs`, `terminals`, `durable_terminals` | Counts |
 | `claude_terminals`, `codex_terminals`, `tagged_terminals` | Counts |
-| `tags_in_list`, `presets`, `todos`, `open_reviews` | Counts |
+| `tags_in_list`, `presets`, `todos`, `open_reviews` | Counts. `open_reviews` is 0 while the Reviews mode is off |
 | `setting_ai`, `setting_durable`, `tmux_available`, `setting_reviews`, `setting_todos`, `setting_jira`, `setting_auto_update` | Switches |
 | `setting_claude_sleep`, `setting_language`, `setting_appearance` | The raw value of the app's own enum |
 | `hook_claude`, `hook_codex` | Whether this launch wrote the hooks into the agent's config: `ok`, `failed`, `absent` (Codex not installed), `not_tried` |
@@ -95,10 +95,11 @@ and `crashesPerReport` — to slow or stop the reports without a new build. Not 
 | `hook_events` | Hook events that arrived. Agent terminals but no hook events = the integration is broken |
 | `state_by_hook`, `state_by_screen` | State changes the hooks made, and those the screen detection made (`AttentionState.fromScreen`) — where work on the detection pays |
 | `wait_answered_lt30s`, `_lt5m`, `_lt30m`, `_gt30m` | Questions (`waiting`) raised while the user looked elsewhere, by how long until they opened the terminal through Planchette (`select(session:)`). A bucket, never the seconds. The app's core promise, measured |
+| `ai_runs` | `claude -p` attempts the app started (summaries, "Format with AI"), failed ones included; a retry with fewer flags for an older `claude` is an attempt of its own. Failures are the `e_ai_assist_run_failed*` keys, `e_ai_assist_timeout` and `e_ai_assist_launch_failed` (`unparseable_output` is an answer, not a failure) |
 | `peak_terminals`, `peak_agents_running`, `peak_waiting` | The most terminals, agents at work, and open questions (not silenced) at one time since the last report, sampled once a minute |
 | `install_age_days` | Days since this install's record was made — the first launch of a version with telemetry. Tells a new install from an old one |
 | `f_<feature>` | Uses of each `TelemetryFeature` since the last report — **every** feature, 0 included, so an unused feature shows as a column of zeros |
-| `e_<key>` | Times each `Log.error` key happened since the last report, only the keys that did: `hook-server.bind_failed` → `e_hook_server_bind_failed`. A key is the `StaticString` a `Log.error` call is written with, so only a literal from the source can be a key. The free-text message stays in the unified log on this Mac |
+| `e_<key>` | Times each `Log.error` key happened since the last report, only the keys that did: `hook-server.bind_failed` → `e_hook_server_bind_failed`. A key is the `StaticString` a `Log.error` call is written with, so only a literal from the source can be a key. The free-text message stays in the unified log on this Mac. A failed `claude -p` run is one key per cause: `ai-assist.run_failed_not_found` (the login shell found no `claude`), `_auth` (logged out, wrong key), `_limit` (usage or rate limit, overloaded), `_network`, `_empty` (exit 0, nothing printed), and `ai-assist.run_failed` for any other cause. An error line `claude` prints with exit 0 counts under its cause too |
 | `errors`, `crashes`, `unclean_exits` | Totals since the last report (`crashes`: the crashes this report carries, with their counts); `unclean_exits` = launches that found the previous run had not quit (crash, force quit, kill) |
 | `active_minutes` | Minutes Planchette was in front since the last report |
 | `active_days` | Calendar days with time in front since the last report. A report can cover two days of use (the 20-hour gap); count retention by this, not by reports |
@@ -156,6 +157,43 @@ SELECT sum(toInt(properties.wait_answered_lt30s)) AS under_30s,
        sum(toInt(properties.wait_answered_gt30m)) AS over_30m
 FROM events WHERE event = 'daily_snapshot' AND timestamp > now() - INTERVAL 30 DAY
 
+-- The same, split by whether macOS lets Planchette show banners (latest answer per install)
+SELECT n.notifications AS notifications,
+       sum(toInt(e.properties.wait_answered_lt30s) + toInt(e.properties.wait_answered_lt5m)) AS under_5m,
+       sum(toInt(e.properties.wait_answered_lt30m) + toInt(e.properties.wait_answered_gt30m)) AS over_5m,
+       round(100 * under_5m / nullIf(under_5m + over_5m, 0)) AS pct_under_5m
+FROM events e
+JOIN (SELECT distinct_id, argMax(properties.notifications, timestamp) AS notifications
+      FROM events WHERE event = 'daily_snapshot' GROUP BY distinct_id) n
+  ON e.distinct_id = n.distinct_id
+WHERE e.event = 'daily_snapshot' AND e.timestamp > now() - INTERVAL 30 DAY
+GROUP BY notifications
+
+-- Under 5 minutes per week, with how many answers each week stands on
+SELECT toStartOfWeek(timestamp) AS week,
+       sum(toInt(properties.wait_answered_lt30s) + toInt(properties.wait_answered_lt5m)) AS under_5m,
+       under_5m + sum(toInt(properties.wait_answered_lt30m) + toInt(properties.wait_answered_gt30m)) AS answers,
+       round(100 * under_5m / nullIf(answers, 0)) AS pct_under_5m
+FROM events WHERE event = 'daily_snapshot'
+GROUP BY week ORDER BY week
+
+-- How often a claude -p run fails, and why (versions that send ai_runs)
+SELECT sum(toInt(properties.ai_runs)) AS runs,
+       sum(JSONExtractInt(properties, 'e_ai_assist_run_failed_not_found')) AS not_found,
+       sum(JSONExtractInt(properties, 'e_ai_assist_run_failed_auth')) AS auth,
+       sum(JSONExtractInt(properties, 'e_ai_assist_run_failed_limit')) AS limit_,
+       sum(JSONExtractInt(properties, 'e_ai_assist_run_failed_network')) AS network,
+       sum(JSONExtractInt(properties, 'e_ai_assist_run_failed_empty')) AS empty,
+       sum(JSONExtractInt(properties, 'e_ai_assist_run_failed')) AS other,
+       sum(JSONExtractInt(properties, 'e_ai_assist_timeout')) AS timeout,
+       sum(JSONExtractInt(properties, 'e_ai_assist_launch_failed')) AS launch_failed,
+       sum(JSONExtractInt(properties, 'e_ai_assist_unparseable_output')) AS unparseable,
+       round(100 * (not_found + auth + limit_ + network + empty + other + timeout + launch_failed)
+             / nullIf(runs, 0), 1) AS failed_pct
+FROM events
+WHERE event = 'daily_snapshot' AND timestamp > now() - INTERVAL 30 DAY
+  AND JSONHas(properties, 'ai_runs')
+
 -- Broken integration: agent terminals, but no hook ever arrived
 SELECT count(DISTINCT distinct_id) AS installs
 FROM events
@@ -170,13 +208,16 @@ SELECT countIf(toInt(properties.projects) > 0) AS with_project,
        count() AS installs
 FROM (SELECT argMax(properties, timestamp) AS properties FROM events
       WHERE event = 'daily_snapshot' AND toInt(properties.install_age_days) <= 7
-      GROUP BY distinct_id)
+      GROUP BY distinct_id
+      -- install_age_days starts at the first version with telemetry (0.2.55, 2026-11-26), so
+      -- an install first seen in that week may be an old one: leave those out
+      HAVING min(timestamp) >= toDateTime('2026-12-03'))
 
 -- How big a workspace is (latest report per install)
-SELECT quantile(0.5)(toInt(properties.projects)) AS projects_median,
-       quantile(0.5)(toInt(properties.terminals)) AS terminals_median,
-       quantile(0.9)(toInt(properties.terminals)) AS terminals_p90,
-       quantile(0.5)(toInt(properties.folders)) AS folders_median
+SELECT round(quantile(0.5)(toInt(properties.projects)), 1) AS projects_median,
+       round(quantile(0.5)(toInt(properties.terminals)), 1) AS terminals_median,
+       round(quantile(0.9)(toInt(properties.terminals)), 1) AS terminals_p90,
+       round(quantile(0.5)(toInt(properties.folders)), 1) AS folders_median
 FROM (SELECT argMax(properties, timestamp) AS properties FROM events
       WHERE event = 'daily_snapshot' AND timestamp > now() - INTERVAL 7 DAY GROUP BY distinct_id)
 

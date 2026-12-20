@@ -9,6 +9,8 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 ## [Unreleased]
 
 ### Added
+- **A tip for ⌘⇧K.** When you open a question by hand after it waited for you, Planchette shows
+  once that ⌘⇧K takes you straight to the terminal that asks, from wherever you are.
 - **`todo.*` in the control API:** `planchette todo list|add|update|remove` reads and edits the
   to-do board, so a script can keep it in step with another tracker.
 - **New demo media:** the site and the README show short videos of the real app (a question
@@ -53,6 +55,19 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
   every five minutes** when you switch apps, instead of every 15 seconds.
 
 ### Fixed
+- **Questions show a desktop notification in every project,** not only in main projects: one
+  banner per question, none for the terminal you are looking at. A question that still waits
+  after 10 minutes gets one reminder. Snoozed and parked projects stay silent.
+- **AI summaries work when Planchette starts from the Dock.** The summary runs `claude` in a login
+  shell, which does not read `~/.zshrc` — and that is where Claude Code's installer puts
+  `~/.local/bin`. Every summary then ended "command not found". Planchette now also looks in
+  `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin` and `/usr/local/bin`, after your own PATH.
+- **A logged-out or rate-limited `claude` pauses the summaries.** Its error line came back as an
+  answer that could not be read, so every finished turn tried again. "Format with AI" no longer
+  puts such an error line into the notepad.
+- **Usage data:** a failed summary now reports its cause (not found, login, limit, network), and
+  the report counts all `claude` runs, so the failure rate can be read. `open_reviews` is 0 while
+  the Reviews mode is off.
 - **Copy in the right-click menu works in durable terminals.** Text you selected with the mouse
   belongs to tmux there, so the menu's Copy stayed greyed out. The menu and ⌘C now copy that
   selection.

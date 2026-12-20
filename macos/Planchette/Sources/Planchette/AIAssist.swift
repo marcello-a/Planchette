@@ -139,7 +139,7 @@ final class AIAssist {
         }
     }
 
-    struct Condensed {
+    struct Condensed: Equatable {
         var summary: String
         var topic: String
     }
@@ -171,26 +171,27 @@ final class AIAssist {
         Letzte Antwort des Agents: \(String((tail.lastAssistantText ?? "-").prefix(1200)))
         """
 
-        // No answer at all is a failed run too (a wrapper or a login shell that exits 0
-        // without running `claude`), not a transcript Haiku could not summarize.
-        guard let output = runClaude(prompt: prompt),
-              !output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        else { return CondenseOutcome(ran: false) }
-        // Be lenient: find the first JSON object in the output.
+        // A failed run (no answer, an error line, a non-zero exit) is logged by `runClaude` and
+        // opens the breaker; an answer that is no summary came from a working setup.
+        guard let output = runClaude(prompt: prompt) else { return CondenseOutcome(ran: false) }
+        guard let condensed = summary(fromAnswer: output) else {
+            Log.error("ai-assist.unparseable_output", "ai-assist: unparseable output: \(output.prefix(200))")
+            return CondenseOutcome(ran: true)
+        }
+        return CondenseOutcome(ran: true, condensed: condensed)
+    }
+
+    /// The summary in an answer: the first JSON object in it, with a `summary`. Lenient — Haiku
+    /// sometimes wraps it in prose or a code fence. Pure, unit-tested.
+    nonisolated static func summary(fromAnswer output: String) -> Condensed? {
         guard let start = output.firstIndex(of: "{"),
               let end = output.lastIndex(of: "}"),
               start < end,
               let obj = try? JSONSerialization.jsonObject(
                   with: Data(output[start...end].utf8)) as? [String: Any],
               let summary = obj["summary"] as? String
-        else {
-            Log.error("ai-assist.unparseable_output", "ai-assist: unparseable output: \(output.prefix(200))")
-            return CondenseOutcome(ran: true)
-        }
-        return CondenseOutcome(ran: true, condensed: Condensed(
-            summary: summary,
-            topic: (obj["topic"] as? String ?? "").lowercased()
-        ))
+        else { return nil }
+        return Condensed(summary: summary, topic: (obj["topic"] as? String ?? "").lowercased())
     }
 
     /// The notepad's text, tidied by `claude -p` (its menu: "Format with AI"): the same content as
@@ -310,6 +311,19 @@ final class AIAssist {
         }
     }
 
+    /// Folders `claude` is installed to, tried after the login shell's own PATH. A GUI app
+    /// starts `zsh -l` without `-i`, which reads `~/.zprofile` but not `~/.zshrc` — and
+    /// `~/.zshrc` is where Claude Code's native installer puts `~/.local/bin`. Without these,
+    /// every summary of an app started from the Dock ended "command not found" (status 127).
+    /// Appended, so a `claude` the user's own PATH finds first still wins.
+    nonisolated static let claudePathFallback =
+        #"export PATH="$PATH:$HOME/.local/bin:$HOME/.claude/local:/opt/homebrew/bin:/usr/local/bin""#
+
+    /// What the login shell runs: the PATH fallback, then the command of `level`.
+    nonisolated static func shellScript(level: CommandLevel) -> String {
+        "\(claudePathFallback); \(claudeCommand(level: level))"
+    }
+
     nonisolated private static func runClaude(prompt: String) -> String? {
         var level = commandLevel
         while true {
@@ -320,16 +334,33 @@ final class AIAssist {
                 commandLevel = lower
                 continue
             }
-            // A run that ended well but printed nothing is counted once, by the caller
-            // ("unparseable output").
-            if !run.logged, run.failed {
-                // The status and the start of stderr: without them every failure reads
-                // as the same empty "unparseable output".
-                Log.error(
-                    "ai-assist.run_failed",
-                    "ai-assist: claude -p ended with status \(run.status): \(run.stderr.prefix(300))")
+            // A launch failure and a timeout were logged where they happened.
+            if run.logged { return nil }
+            switch RunVerdict.of(status: run.status, output: run.output ?? "", stderr: run.stderr) {
+            case .answer(let output):
+                return output
+            case .failed(let failure):
+                logFailure(failure, status: run.status, output: run.output ?? "", stderr: run.stderr)
+                return nil
             }
-            return run.failed ? nil : run.output
+        }
+    }
+
+    /// One `Log.error` per failed run, under the key of its cause: the key is all that reaches
+    /// the telemetry report, so a cause it does not name cannot be fixed. Each key is its own
+    /// literal (`Log.error` takes a `StaticString`).
+    nonisolated static func logFailure(_ failure: RunFailure, status: Int32, output: String, stderr: String) {
+        // `claude` prints its own errors ("Not logged in · Please run /login") on stdout, so
+        // the message carries both streams.
+        let message = "ai-assist: claude -p ended with status \(status): "
+            + "\(stderr.prefix(300)) | stdout: \(output.prefix(300))"
+        switch failure {
+        case .notFound: Log.error("ai-assist.run_failed_not_found", message)
+        case .auth: Log.error("ai-assist.run_failed_auth", message)
+        case .limit: Log.error("ai-assist.run_failed_limit", message)
+        case .network: Log.error("ai-assist.run_failed_network", message)
+        case .empty: Log.error("ai-assist.run_failed_empty", message)
+        case .other: Log.error("ai-assist.run_failed", message)
         }
     }
 
@@ -339,8 +370,9 @@ final class AIAssist {
         // Login shell so the user's PATH (and thus `claude`) resolves. `Subprocess`
         // bounds the run, the pipes a grandchild may keep open included (AGENTS.md:
         // never a helper process without a deadline).
+        Telemetry.count(.aiRuns)
         guard let result = Subprocess.run(
-            "/bin/zsh", ["-lc", claudeCommand(level: level)],
+            "/bin/zsh", ["-lc", shellScript(level: level)],
             in: summarizerDirectory()?.path, timeout: 120, stderr: .capture,
             input: Data(prompt.utf8))
         else {
@@ -354,6 +386,83 @@ final class AIAssist {
         return (
             result.stdoutString, result.status != 0, result.status,
             String(decoding: result.stderr.prefix(16 * 1024), as: UTF8.self), false)
+    }
+}
+
+/// What a `claude -p` run that started and ended came to: an answer for the caller, or a failure
+/// with its cause. Shared by the summaries and both "Format with AI" commands. Pure, unit-tested.
+enum RunVerdict: Equatable {
+    case answer(String)
+    case failed(RunFailure)
+
+    static func of(status: Int32, output: String, stderr: String) -> RunVerdict {
+        if status != 0 { return .failed(RunFailure.of(status: status, output: output, stderr: stderr)) }
+        // Nothing at all: a wrapper or a login shell that exits 0 without running `claude`.
+        if output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .failed(.empty) }
+        // `claude`'s own error line on stdout (logged out, a usage limit) is no answer: the pad
+        // must not be replaced by it, and the summaries must pause.
+        if let failure = RunFailure.ofAnswer(output) { return .failed(failure) }
+        return .answer(output)
+    }
+}
+
+/// Why a `claude -p` run failed, read off its exit status and what it printed. Each case is a
+/// `Log.error` key of its own (`AIAssist.logFailure`), so the telemetry report says why the
+/// summaries fail, not only that they do. Pure, unit-tested.
+enum RunFailure: Equatable {
+    /// The login shell did not find `claude` (status 127).
+    case notFound
+    /// Logged out, an expired login, a wrong API key.
+    case auth
+    /// A usage or rate limit, or an overloaded API.
+    case limit
+    /// No connection to the API.
+    case network
+    /// Exit 0 with nothing printed.
+    case empty
+    case other
+
+    /// A run that ended with a non-zero status. What `claude` named comes first: a profile line
+    /// such as "~/.zprofile:5: command not found: pyenv" must not turn a login error into "not
+    /// found". zsh runs `claude` as the last command and exits 127 when it is missing.
+    static func of(status: Int32, output: String, stderr: String) -> RunFailure {
+        if let named = named(in: stderr + "\n" + output) { return named }
+        if status == 127 || stderr.lowercased().contains("command not found: claude") { return .notFound }
+        return .other
+    }
+
+    /// The lines `claude` prints instead of an answer, as they start.
+    static let errorLineStarts = [
+        "not logged in", "invalid api key", "api error", "oauth token has expired",
+        "claude ai usage limit reached", "credit balance is too low",
+    ]
+
+    /// An answer of a run that ended well, when it is one of `claude`'s own error lines and not
+    /// an answer: short, and starting like one. A summary that only mentions a rate limit is
+    /// prose (nil), and so is everything that does not start that way.
+    static func ofAnswer(_ output: String) -> RunFailure? {
+        let text = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count <= 400,
+              errorLineStarts.contains(where: text.lowercased().hasPrefix)
+        else { return nil }
+        return named(in: text) ?? .other
+    }
+
+    /// The cause an error message names, or nil when the text names none. The phrases are
+    /// `claude`'s own error lines, never a single word a summary could contain ("limit").
+    static func named(in text: String) -> RunFailure? {
+        let text = text.lowercased()
+        let auth = ["not logged in", "please run /login", "invalid api key", "oauth token has expired",
+                    "authentication_error", "authentication failed", "401 unauthorized", "api error: 401"]
+        let limit = ["usage limit", "rate limit", "rate_limit_error", "overloaded_error",
+                     "credit balance is too low", "429 too many requests", "api error: 429",
+                     "api error: 529"]
+        let network = ["could not resolve host", "enotfound", "econnrefused", "econnreset",
+                       "etimedout", "fetch failed", "connection error", "unable to connect to api"]
+        if auth.contains(where: text.contains) { return .auth }
+        if limit.contains(where: text.contains) { return .limit }
+        if network.contains(where: text.contains) { return .network }
+        return nil
     }
 }
 

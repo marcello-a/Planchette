@@ -115,9 +115,11 @@ migration path.
 Waiting should stand out without being annoying:
 
 - waiting/error **> 10 min** (configurable): the panel badge pulses once, the menu bar counter
-  turns bold; favorites get exactly **one** reminder notification ("waiting for 15 min").
-- Non-favorites never escalate loudly — they collect visibly in the triage block and the menu bar
-  counter.
+  turns bold; every terminal that is not snoozed or parked gets exactly **one** reminder
+  notification ("waiting for 15 min").
+- Favorites come first in the panel and the quick switcher. They no longer decide who gets a
+  banner: up to 0.2.58 only favorites did, telemetry found no install with a favorite set, and so
+  no question and no reminder reached a user who looked elsewhere.
 
 ## Non-goals
 

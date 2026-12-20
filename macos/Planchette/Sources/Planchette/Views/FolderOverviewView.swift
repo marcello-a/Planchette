@@ -170,7 +170,7 @@ struct FolderOverviewView: View {
 
     private func activityRow(_ session: TerminalSession) -> some View {
         Button {
-            appState.select(session: session)
+            appState.select(session: session, byHand: true)
         } label: {
             HStack(spacing: 7) {
                 SessionStateIcon(session: session, size: 12)
