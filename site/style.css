@@ -7,6 +7,18 @@
   font-display: swap;
 }
 
+/* Georgia, sized to Young Serif's widths and line metrics (measured with fontTools over
+   the page's headings), so a heading keeps its line breaks when the web font arrives:
+   no layout shift on the swap. Where Georgia is missing, `serif` takes over as before. */
+@font-face {
+  font-family: "Young Serif Fallback";
+  src: local("Georgia");
+  size-adjust: 114.9%;
+  ascent-override: 91.1%;
+  descent-override: 31.9%;
+  line-gap-override: 0%;
+}
+
 :root {
   /* The icon's violet, as the board the pointer moves on. */
   --night: #221a3d;
@@ -24,7 +36,7 @@
   --done: #30d158;
   --free: #8e8e93;
 
-  --serif: "Young Serif", Georgia, serif;
+  --serif: "Young Serif", "Young Serif Fallback", Georgia, serif;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --measure: 64ch;

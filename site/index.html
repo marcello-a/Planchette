@@ -168,7 +168,7 @@
         { "@type": "Question", "name": "macOS says it \"could not verify Planchette is free of malware\". Why?",
           "acceptedAnswer": { "@type": "Answer", "text": "The app is ad-hoc signed, not notarized by Apple, which needs a paid developer account. The install script clears the warning for you. If you used the DMG, run: xattr -dr com.apple.quarantine /Applications/Planchette.app. Or open System Settings → Privacy & Security and click Open Anyway after the first blocked launch." } },
         { "@type": "Question", "name": "Can I install Planchette with Homebrew?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes, from its own tap: brew trust --cask marcello-a/tap/planchette, then brew install --cask marcello-a/tap/planchette. Homebrew loads third-party casks only when you trust them." } },
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes, from its own tap. Homebrew loads third-party casks only when you trust them: brew trust --cask marcello-a/tap/planchette, then brew install --cask marcello-a/tap/planchette." } },
         { "@type": "Question", "name": "Do I need Claude Code?",
           "acceptedAnswer": { "@type": "Answer", "text": "No. Planchette is a full terminal for any program. The live states come from the supported agents; Claude Code gets the most, such as tab names from the conversation and one-line summaries of what each terminal does." } },
         { "@type": "Question", "name": "Is Planchette a fork of Ghostty?",
@@ -176,7 +176,7 @@
         { "@type": "Question", "name": "Does it cost anything, or need an account?",
           "acceptedAnswer": { "@type": "Answer", "text": "No. Planchette is free and open source under the MIT license, and it needs no account. The AI summaries use your existing claude login." } },
         { "@type": "Question", "name": "Does it run on Linux or on Intel Macs?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Linux (x86_64 and aarch64) is a preview: a GTK window with VTE terminals around the same logic, without the notepad, the Jira, to-do and Reviews panels and auto-update yet. The macOS app needs Apple Silicon." } },
+          "acceptedAnswer": { "@type": "Answer", "text": "Linux (x86_64 and aarch64) is a preview: a GTK window with VTE terminals around the same logic, without the notepad, project folders, drag and drop, the Jira, to-do and Reviews panels and auto-update yet. The macOS app needs Apple Silicon." } },
         { "@type": "Question", "name": "How does it update?",
           "acceptedAnswer": { "@type": "Answer", "text": "In the app. Planchette checks GitHub for a new release and offers Install & Relaunch, or installs it the next time you quit. The workspace comes back either way, and in a durable (tmux) terminal the agent keeps working through the update." } },
         { "@type": "Question", "name": "Can an agent drive Planchette?",
@@ -453,7 +453,8 @@ brew install --cask marcello-a/tap/planchette</pre>
     <details>
       <summary>Does it run on Linux or on Intel Macs?</summary>
       <div><p>Linux (x86_64 and aarch64) is a preview: a GTK window with VTE terminals around the same
-        logic, without the notepad, the Jira, to-do and Reviews panels and auto-update yet.
+        logic, without the notepad, project folders, drag and drop, the Jira, to-do and Reviews panels
+        and auto-update yet.
         <a href="https://github.com/marcello-a/Planchette/tree/main/linux#readme">Install the Linux preview</a>.
         The macOS app needs Apple Silicon.</p></div>
     </details>

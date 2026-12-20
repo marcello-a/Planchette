@@ -122,7 +122,7 @@ Planchette.app                tmux server (long-lived)
 Covers quit, Install & Relaunch and a crash. Does **not** cover a reboot or a
 logout, which end tmux's server too.
 
-### Why C1 has to stay opt-in
+### The trade C1 makes
 
 tmux is not a transparent pipe — it is a terminal emulator, and a durable
 terminal is therefore *two* emulators deep. Most of that can be papered over
@@ -148,9 +148,12 @@ this from our side. Secondary costs are smaller but real: the shell lives on
 tmux's alternate screen, so the terminal's own scrollback holds repaints rather
 than a linear history.
 
-So durability is a deliberate trade, not a free upgrade: worth it for an agent
-that must outlive the app, wrong as a default for every terminal. 0.2.13 shipped
-it on by default and 0.2.14 reverted that.
+So durability is a deliberate trade, not a free upgrade. 0.2.13 shipped it on by
+default and 0.2.14 reverted that; 0.2.24 made it the default again, with the cost
+stated in Settings → Terminals, where it can be turned off. Later releases soften
+the cost for Claude Code: Planchette sends it the keys it has for a new line
+(⌃J for ⇧↩) and for sending now (⌃X ⌃S for ⌃↩), which pass through tmux, so only
+other programs lose ⇧↩.
 
 The way to get durability *without* the trade is either a proxy that does no
 terminal emulation at all (`dtach`/`abduco` forward a PTY rather than emulating

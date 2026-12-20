@@ -59,9 +59,14 @@ fi
 # A doc added here belongs in the paths of .github/workflows/pages.yml too.
 {
     cat "$OUT/llms.txt"
+    # The README centres its pictures with HTML, which is noise for a model: drop the
+    # wrapper lines, keep each picture as its alt text and each linked badge as a link.
     for doc in README.md docs/API.md linux/README.md docs/TELEMETRY.md; do
         printf '\n\n---\n\nSource: https://github.com/marcello-a/Planchette/blob/main/%s\n\n' "$doc"
-        cat "$ROOT/$doc"
+        sed -E -e '/^[[:space:]]*<\/?p( align="center")?>[[:space:]]*$/d' \
+               -e 's|^<h1 align="center">(.*)</h1>$|# \1|' \
+               -e 's|^[[:space:]]*<a href="([^"]*)"><img [^>]*alt="([^"]*)"[^>]*></a>[[:space:]]*$|[\2](\1)|' \
+               -e 's|^[[:space:]]*<img [^>]*alt="([^"]*)"[^>]*>[[:space:]]*$|[Picture: \1]|' "$ROOT/$doc"
     done
     # Only the unreleased changes and the latest release: the whole changelog is
     # over 100 KB, and older entries describe behaviour that has changed since.
