@@ -1,7 +1,8 @@
 name: Site
 
 # Builds the project site from site/ (site/build.sh) and publishes it on GitHub Pages.
-# Runs when the site or its pictures change, and after every release: release.yml
+# Runs when the site, the app icon or the docs in llms-full.txt change (the list in
+# site/build.sh), and after every release: release.yml
 # starts this workflow once a release is published (a push made with the workflow
 # token, like the release commit, starts no workflow by itself), so the page names
 # the new version.
@@ -11,8 +12,12 @@ on:
     branches: [main]
     paths:
       - 'site/**'
-      - 'docs/images/**'
-      - 'hints/**'
+      - 'docs/images/icon.png'
+      - 'README.md'
+      - 'docs/API.md'
+      - 'docs/TELEMETRY.md'
+      - 'CHANGELOG.md'
+      - 'linux/README.md'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -31,7 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # the privacy page's date is its last commit
+          fetch-depth: 0   # the pages' dates are their last commits
 
       - id: pages
         uses: actions/configure-pages@v5

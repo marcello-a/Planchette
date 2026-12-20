@@ -3,36 +3,187 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Planchette — run many AI coding agents at once, and see which one needs you</title>
-<meta name="description" content="A native macOS terminal built on Ghostty for running many AI coding agents at once. Every terminal shows whether its agent is running, waiting for you, failed, done or free — and your workspace comes back after a quit, an update or a crash. Free and open source.">
+<title>Planchette — the macOS terminal for many AI coding agents</title>
+<meta name="description" content="Free, open-source macOS terminal built on Ghostty for running many AI coding agents at once: Claude Code, Codex, Gemini CLI. See which agent waits for you.">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="author" content="Marcello Alte">
 <link rel="canonical" href="{{SITE_URL}}">
+<link rel="alternate" type="text/markdown" href="{{SITE_URL}}llms.txt" title="Planchette for language models (llms.txt)">
 <meta name="theme-color" content="#221a3d">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Planchette">
+<meta property="og:locale" content="en_US">
 <meta property="og:title" content="Planchette — see which AI agent needs you">
-<meta property="og:description" content="A native macOS terminal for running many coding agents at once. Free and open source, built on Ghostty.">
+<meta property="og:description" content="A native macOS terminal for running Claude Code, Codex and other coding agents at once. Free and open source, built on Ghostty.">
 <meta property="og:url" content="{{SITE_URL}}">
 <meta property="og:image" content="{{SITE_URL}}og.png">
+<meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="The Planchette pointer resting on the one terminal, out of six, that waits for an answer">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Planchette — see which AI agent needs you">
+<meta name="twitter:description" content="A native macOS terminal for running Claude Code, Codex and other coding agents at once. Free and open source, built on Ghostty.">
+<meta name="twitter:image" content="{{SITE_URL}}og.png">
+<meta name="twitter:image:alt" content="The Planchette pointer resting on the one terminal, out of six, that waits for an answer">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icon.png" type="image/png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="preload" href="fonts/YoungSerif-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<!--
+  Structured data for search engines and language models. Keep it true to the page:
+  the FAQPage answers repeat the visible answers in #faq, word for word where possible.
+-->
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "name": "Planchette",
-  "applicationCategory": "DeveloperApplication",
-  "operatingSystem": "macOS 14 or later, Linux (preview)",
-  "softwareVersion": "{{VERSION}}",
-  "license": "https://opensource.org/licenses/MIT",
-  "url": "{{SITE_URL}}",
-  "downloadUrl": "https://github.com/marcello-a/Planchette/releases/latest",
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "{{SITE_URL}}#website",
+      "url": "{{SITE_URL}}",
+      "name": "Planchette",
+      "inLanguage": "en",
+      "publisher": { "@id": "{{SITE_URL}}#author" }
+    },
+    {
+      "@type": "Person",
+      "@id": "{{SITE_URL}}#author",
+      "name": "Marcello Alte",
+      "url": "https://github.com/marcello-a",
+      "sameAs": ["https://github.com/marcello-a"]
+    },
+    {
+      "@type": "WebPage",
+      "@id": "{{SITE_URL}}#webpage",
+      "url": "{{SITE_URL}}",
+      "name": "Planchette — the macOS terminal for many AI coding agents",
+      "isPartOf": { "@id": "{{SITE_URL}}#website" },
+      "about": { "@id": "{{SITE_URL}}#app" },
+      "video": [{ "@id": "{{SITE_URL}}#video-hero" }, { "@id": "{{SITE_URL}}#video-restore" }, { "@id": "{{SITE_URL}}#video-notepad" }, { "@id": "{{SITE_URL}}#video-search" }],
+      "primaryImageOfPage": { "@type": "ImageObject", "url": "{{SITE_URL}}og.png", "width": 1280, "height": 640 },
+      "dateModified": "{{SITE_DATE}}",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "{{SITE_URL}}#app",
+      "name": "Planchette",
+      "alternateName": "Planchette terminal",
+      "description": "A native macOS terminal built on Ghostty (libghostty) for running many AI coding agents at once. Every terminal shows whether its agent is running, waiting for you, failed, done or free, and the whole workspace comes back after a quit, an update or a crash.",
+      "applicationCategory": "DeveloperApplication",
+      "applicationSubCategory": "Terminal emulator",
+      "operatingSystem": "macOS 14 or later (Apple Silicon); Linux x86_64 and aarch64 (preview)",
+      "softwareVersion": "{{VERSION}}",
+      "softwareRequirements": "macOS 14 or later on Apple Silicon, or Linux x86_64/aarch64 with GTK 4 and VTE (preview). Optional: tmux for durable terminals, the claude CLI for AI summaries, gh for pull request status and the Reviews panel.",
+      "license": "https://opensource.org/licenses/MIT",
+      "isAccessibleForFree": true,
+      "url": "{{SITE_URL}}",
+      "image": "{{SITE_URL}}og.png",
+      "screenshot": ["{{SITE_URL}}media/hero.jpg", "{{SITE_URL}}media/restore.jpg", "{{SITE_URL}}media/notepad.jpg", "{{SITE_URL}}media/search.jpg"],
+      "downloadUrl": "https://github.com/marcello-a/Planchette/releases/latest/download/Planchette.dmg",
+      "installUrl": "https://github.com/marcello-a/Planchette/releases/latest",
+      "releaseNotes": "https://github.com/marcello-a/Planchette/blob/main/CHANGELOG.md",
+      "author": { "@id": "{{SITE_URL}}#author" },
+      "sameAs": ["https://github.com/marcello-a/Planchette"],
+      "keywords": "AI coding agents, Claude Code, Codex, Gemini CLI, terminal, macOS, Ghostty, libghostty, tmux, agent orchestration, developer tools",
+      "featureList": [
+        "Five live states per terminal: running, waiting, error, done, free",
+        "States read from the agents' own hooks, with a screen fallback",
+        "A panel of the terminals with news, by project; ⌘⇧K jumps to the most urgent waiting one",
+        "Desktop notifications that open the terminal",
+        "The workspace comes back after a quit, an update or a crash",
+        "Durable terminals with tmux: agents keep running while the app is closed",
+        "A notepad beside every terminal to write and send the next prompts",
+        "Search across every terminal by name, folder, branch, ticket, tag or prompt",
+        "Projects and folders, tabs and splits",
+        "A CLI and socket API so agents can drive Planchette",
+        "Works with Claude Code, Codex, Gemini CLI, Qwen Code, GitHub Copilot CLI, Cursor CLI, Grok, Mistral Vibe, Kimi Code, Droid, Auggie and Cline"
+      ],
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "@id": "{{SITE_URL}}#source",
+      "name": "Planchette source code",
+      "codeRepository": "https://github.com/marcello-a/Planchette",
+      "programmingLanguage": ["Swift", "C"],
+      "license": "https://opensource.org/licenses/MIT",
+      "targetProduct": { "@id": "{{SITE_URL}}#app" },
+      "author": { "@id": "{{SITE_URL}}#author" }
+    },
+    {
+      "@type": "VideoObject",
+      "@id": "{{SITE_URL}}#video-hero",
+      "name": "Planchette: every project, every terminal, one window",
+      "description": "Six projects in one window. ios-app finishes and turns green; web-app asks for permission and turns blue; ⌘⇧K jumps to it; the answer sends it back to work.",
+      "thumbnailUrl": "{{SITE_URL}}media/hero.jpg",
+      "contentUrl": "{{SITE_URL}}media/hero.mp4",
+      "duration": "PT13.5S",
+      "uploadDate": "{{MEDIA_DATE}}",
+      "isFamilyFriendly": true
+    },
+    {
+      "@type": "VideoObject",
+      "@id": "{{SITE_URL}}#video-restore",
+      "name": "Planchette: quit, update or crash, everything stays",
+      "description": "An e2e run counts its specs in a durable terminal. ⌘Q closes Planchette; at the next launch the run is further on and everything is back.",
+      "thumbnailUrl": "{{SITE_URL}}media/restore.jpg",
+      "contentUrl": "{{SITE_URL}}media/restore.mp4",
+      "duration": "PT7.7S",
+      "uploadDate": "{{MEDIA_DATE}}",
+      "isFamilyFriendly": true
+    },
+    {
+      "@type": "VideoObject",
+      "@id": "{{SITE_URL}}#video-notepad",
+      "name": "Planchette: write the next prompts while the agent works",
+      "description": "The notepad opens with ⌘J beside the terminal. A third prompt is written while the agent works; when it is done, ⌘↩ sends the first one.",
+      "thumbnailUrl": "{{SITE_URL}}media/notepad.jpg",
+      "contentUrl": "{{SITE_URL}}media/notepad.mp4",
+      "duration": "PT12.5S",
+      "uploadDate": "{{MEDIA_DATE}}",
+      "isFamilyFriendly": true
+    },
+    {
+      "@type": "VideoObject",
+      "@id": "{{SITE_URL}}#video-search",
+      "name": "Planchette: find the one that asks, in any project",
+      "description": "⌘K opens the search over every project. Typing rate finds the failing rate limiter terminal; Enter jumps there.",
+      "thumbnailUrl": "{{SITE_URL}}media/search.jpg",
+      "contentUrl": "{{SITE_URL}}media/search.mp4",
+      "duration": "PT6.5S",
+      "uploadDate": "{{MEDIA_DATE}}",
+      "isFamilyFriendly": true
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "{{SITE_URL}}#faq",
+      "mainEntity": [
+        { "@type": "Question", "name": "What is Planchette?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Planchette is a free, open-source macOS terminal built on Ghostty for running many AI coding agents at once, such as Claude Code, Codex and Gemini CLI. Every terminal shows whether its agent is running, waiting for you, failed, done or free, and the whole workspace comes back after a quit, an update or a crash." } },
+        { "@type": "Question", "name": "How do I run several Claude Code sessions at once and know which one needs me?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Open one terminal per session in Planchette. Each terminal shows the state of its agent, read from Claude Code's own hooks. The panel on the right lists the terminals with news for you — a question, an error, a finished turn — by project, and ⌘⇧K jumps to the most urgent one that waits. A desktop notification opens the terminal that needs you." } },
+        { "@type": "Question", "name": "macOS says it \"could not verify Planchette is free of malware\". Why?",
+          "acceptedAnswer": { "@type": "Answer", "text": "The app is ad-hoc signed, not notarized by Apple, which needs a paid developer account. The install script clears the warning for you. If you used the DMG, run: xattr -dr com.apple.quarantine /Applications/Planchette.app. Or open System Settings → Privacy & Security and click Open Anyway after the first blocked launch." } },
+        { "@type": "Question", "name": "Can I install Planchette with Homebrew?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes, from its own tap: brew trust --cask marcello-a/tap/planchette, then brew install --cask marcello-a/tap/planchette. Homebrew loads third-party casks only when you trust them." } },
+        { "@type": "Question", "name": "Do I need Claude Code?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. Planchette is a full terminal for any program. The live states come from the supported agents; Claude Code gets the most, such as tab names from the conversation and one-line summaries of what each terminal does." } },
+        { "@type": "Question", "name": "Is Planchette a fork of Ghostty?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. Planchette embeds libghostty, the terminal engine of Ghostty, for the terminals and their GPU rendering. The window, the projects, the agent states and the restore are Planchette's own. Ghostty is a project of its own and does not endorse Planchette." } },
+        { "@type": "Question", "name": "Does it cost anything, or need an account?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. Planchette is free and open source under the MIT license, and it needs no account. The AI summaries use your existing claude login." } },
+        { "@type": "Question", "name": "Does it run on Linux or on Intel Macs?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Linux (x86_64 and aarch64) is a preview: a GTK window with VTE terminals around the same logic, without the notepad, the Jira, to-do and Reviews panels and auto-update yet. The macOS app needs Apple Silicon." } },
+        { "@type": "Question", "name": "How does it update?",
+          "acceptedAnswer": { "@type": "Answer", "text": "In the app. Planchette checks GitHub for a new release and offers Install & Relaunch, or installs it the next time you quit. The workspace comes back either way, and in a durable (tmux) terminal the agent keeps working through the update." } },
+        { "@type": "Question", "name": "Can an agent drive Planchette?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Every terminal has the planchette CLI and a socket API: list, open, focus, send a prompt, wait for a state, read the screen." } }
+      ]
+    }
+  ]
 }
 </script>
 </head>
@@ -53,8 +204,8 @@
 <div class="wrap hero">
   <div>
     <h1>Run many coding agents at once. See which one needs you.</h1>
-    <p class="lede">Planchette is a native macOS terminal built on Ghostty. Every terminal shows what
-      its agent is doing — running, waiting for you, failed, done or free — and your whole
+    <p class="lede">Planchette is a native macOS terminal built on Ghostty for Claude Code, Codex,
+      Gemini CLI and other coding agents. Every terminal shows what its agent is doing — running, waiting for you, failed, done or free — and your whole
       workspace comes back after a quit, an update or a crash.</p>
 
     <div class="get" id="download">
@@ -91,10 +242,11 @@
 <section aria-labelledby="look">
   <div class="wrap">
     <h2 id="look">Every project, every terminal, one window.</h2>
-    <p class="lede">Terminals sit in projects, projects in folders. The panel on the right lists only
-      what wants you: questions and errors first, the oldest on top. ⌘⇧K jumps to the most urgent one.</p>
+    <p class="lede">Terminals sit in projects, projects in folders. The panel on the right lists the
+      terminals with news for you — a question, an error, a finished turn — by project. ⌘⇧K jumps to
+      the most urgent one that waits.</p>
     <figure class="shot">
-      <video class="clip" autoplay muted loop playsinline preload="metadata" poster="media/hero.jpg"
+      <video class="clip" muted loop playsinline preload="none" poster="media/hero.jpg"
              width="1920" height="1200" aria-label="Six projects in one window. ios-app finishes and turns green; web-app asks for permission and turns blue; ⌘⇧K jumps to it; the answer sends it back to work.">
         <source src="media/hero.av1.mp4" type='video/mp4; codecs="av01.0.08M.08"'>
         <source src="media/hero.mp4" type="video/mp4">
@@ -139,7 +291,7 @@
       (<code>brew install tmux</code>), the agent keeps working while Planchette is closed, and the next
       launch re-attaches to the live session.</p>
     <figure class="shot">
-      <video class="clip" autoplay muted loop playsinline preload="metadata" poster="media/restore.jpg"
+      <video class="clip" muted loop playsinline preload="none" poster="media/restore.jpg"
              width="1920" height="1200" aria-label="An e2e run counts its specs in a durable terminal. ⌘Q closes Planchette; at the next launch the run is further on and everything is back.">
         <source src="media/restore.av1.mp4" type='video/mp4; codecs="av01.0.08M.08"'>
         <source src="media/restore.mp4" type="video/mp4">
@@ -160,7 +312,7 @@
       </ul>
     </div>
     <figure>
-      <video class="clip" autoplay muted loop playsinline preload="metadata" poster="media/notepad.jpg"
+      <video class="clip" muted loop playsinline preload="none" poster="media/notepad.jpg"
              width="1920" height="1200" aria-label="The notepad opens with ⌘J beside the terminal. A third prompt is written while the agent works; when it is done, ⌘↩ sends the first one.">
         <source src="media/notepad.av1.mp4" type='video/mp4; codecs="av01.0.08M.08"'>
         <source src="media/notepad.mp4" type="video/mp4">
@@ -180,7 +332,7 @@
       </ul>
     </div>
     <figure>
-      <video class="clip" autoplay muted loop playsinline preload="metadata" poster="media/search.jpg"
+      <video class="clip" muted loop playsinline preload="none" poster="media/search.jpg"
              width="1920" height="1200" aria-label="⌘K opens the search over every project. Typing rate finds the failing rate limiter terminal; Enter jumps there.">
         <source src="media/search.av1.mp4" type='video/mp4; codecs="av01.0.08M.08"'>
         <source src="media/search.mp4" type="video/mp4">
@@ -248,7 +400,21 @@
 
 <section id="faq" class="faq" aria-labelledby="faq-h">
   <div class="wrap">
-    <h2 id="faq-h">Questions</h2>
+    <h2 id="faq-h">Frequently asked questions</h2>
+    <details>
+      <summary>What is Planchette?</summary>
+      <div><p>Planchette is a free, open-source macOS terminal built on Ghostty for running many AI
+        coding agents at once, such as Claude Code, Codex and Gemini CLI. Every terminal shows whether
+        its agent is running, waiting for you, failed, done or free, and the whole workspace comes back
+        after a quit, an update or a crash.</p></div>
+    </details>
+    <details>
+      <summary>How do I run several Claude Code sessions at once and know which one needs me?</summary>
+      <div><p>Open one terminal per session in Planchette. Each terminal shows the state of its agent,
+        read from Claude Code's own hooks. The panel on the right lists the terminals with news for you
+        — a question, an error, a finished turn — by project, and ⌘⇧K jumps to the most urgent one that
+        waits. A desktop notification opens the terminal that needs you.</p></div>
+    </details>
     <details>
       <summary>macOS says it "could not verify Planchette is free of malware". Why?</summary>
       <div>
@@ -260,10 +426,24 @@
       </div>
     </details>
     <details>
+      <summary>Can I install Planchette with Homebrew?</summary>
+      <div>
+        <p>Yes, from its own tap. Homebrew loads third-party casks only when you trust them:</p>
+        <pre>brew trust --cask marcello-a/tap/planchette
+brew install --cask marcello-a/tap/planchette</pre>
+      </div>
+    </details>
+    <details>
       <summary>Do I need Claude Code?</summary>
       <div><p>No. Planchette is a full terminal for any program. The live states come from the agents in
         the list above; Claude Code gets the most, such as tab names from the conversation and one-line
         summaries of what each terminal does.</p></div>
+    </details>
+    <details>
+      <summary>Is Planchette a fork of Ghostty?</summary>
+      <div><p>No. Planchette embeds libghostty, the terminal engine of Ghostty, for the terminals and
+        their GPU rendering. The window, the projects, the agent states and the restore are
+        Planchette's own. Ghostty is a project of its own and does not endorse Planchette.</p></div>
     </details>
     <details>
       <summary>Does it cost anything, or need an account?</summary>
@@ -280,7 +460,8 @@
     <details>
       <summary>How does it update?</summary>
       <div><p>In the app. Planchette checks GitHub for a new release and offers Install &amp; Relaunch,
-        or installs the update the next time you quit, so no running turn stops.</p></div>
+        or installs it the next time you quit. The workspace comes back either way, and in a durable
+        (tmux) terminal the agent keeps working through the update.</p></div>
     </details>
     <details>
       <summary>Can an agent drive Planchette?</summary>
