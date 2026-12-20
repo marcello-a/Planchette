@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Datenschutzerklärung — Planchette</title>
+<meta name="description" content="Was die Planchette-App und diese Website erheben, warum, und wie Sie es löschen lassen.">
+<link rel="canonical" href="{{SITE_URL}}datenschutz.html">
+<link rel="alternate" hreflang="en" href="{{SITE_URL}}privacy.html">
+<link rel="alternate" hreflang="de" href="{{SITE_URL}}datenschutz.html">
+<meta name="theme-color" content="#221a3d">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+
+<header class="wrap top">
+  <a class="brand" href="./"><img src="pointer.svg" alt="" width="30" height="30">Planchette</a>
+  <nav aria-label="Navigation">
+    <a href="./" lang="en">Home</a>
+    <a href="https://github.com/marcello-a/Planchette">GitHub</a>
+    <a href="privacy.html" hreflang="en" lang="en">English</a>
+  </nav>
+</header>
+
+<main id="main" class="wrap doc">
+  <h1>Datenschutzerklärung</h1>
+  <p class="quiet">Letzte Änderung: {{BUILD_DATE}}. Diese Seite gilt für die App Planchette und für
+    diese Website.</p>
+
+  <h2>Verantwortlicher</h2>
+  <p>Marcello Alte, der Planchette als privates Open-Source-Projekt entwickelt.<br>
+    Karlsruher Str. 34, 30880 Laatzen, Deutschland<br>
+    E-Mail: <a href="mailto:alte.develop@gmail.com">alte.develop@gmail.com</a></p>
+  <p>Siehe auch das <a href="imprint.html">Impressum</a>.</p>
+
+  <h2>Die App</h2>
+  <p>Planchette läuft auf Ihrem Computer. Ihre Terminals, deren Ausgabe, Ihre Prompts, Ihre Pfade und
+    Ihr Arbeitsbereich bleiben dort. Die App nutzt das Netzwerk nur aus diesen Gründen:</p>
+  <ul>
+    <li><strong>Nutzungsberichte, nur mit Ihrer Einwilligung.</strong> Beim ersten Start fragt
+      Planchette einmal, ob es einen Nutzungsbericht senden darf. Wenn Sie zustimmen, sendet es
+      höchstens einen Bericht am Tag, und nur an einem Tag, an dem Sie die App nutzen: welche Funktionen
+      Sie genutzt haben, wie groß Ihr Arbeitsbereich ist, und welche Fehler und Abstürze aufgetreten
+      sind. Ein Bericht enthält nie einen Pfad, einen Datei- oder Projektnamen, einen Prompt oder
+      Terminaltext. <a href="https://github.com/marcello-a/Planchette/blob/main/docs/TELEMETRY.md" hreflang="en">Alle Felder des Berichts</a> (englisch).</li>
+    <li><strong>Suche nach Updates.</strong> Die App fragt die GitHub-API nach der neuesten Version
+      und lädt sie von GitHub, wenn Sie sie installieren. GitHub erhält dabei Ihre IP-Adresse.
+      Rechtsgrundlage: unser berechtigtes Interesse an einer aktuellen und sicheren App (Art. 6 Abs. 1
+      lit. f DSGVO). Sie können die automatische Suche in den Einstellungen ausschalten („Automatisch
+      nach Updates suchen“).</li>
+    <li><strong>Funktionen, die Sie selbst einschalten.</strong> KI-Zusammenfassungen und „Mit KI
+      formatieren“ starten Ihren eigenen <code>claude</code>-Befehl mit Ihrer bestehenden Anmeldung.
+      Die Pull-Request-Anzeigen und das Reviews-Panel starten Ihren eigenen <code>gh</code>-Befehl. Das
+      Jira-Panel spricht mit der Jira-Site, die Sie eintragen, mit dem Token aus Ihrem Schlüsselbund.
+      Diese Daten gehen direkt von Ihrem Computer an diese Dienste, nach deren Bedingungen, und nie
+      über uns.</li>
+  </ul>
+
+  <h2>Nutzungsberichte im Detail</h2>
+  <ul>
+    <li><strong>Rechtsgrundlage:</strong> Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Sie können
+      sie jederzeit unter Einstellungen → Datenschutz widerrufen. Die App sendet dann nichts mehr. Der
+      Widerruf gilt für die Zukunft.</li>
+    <li><strong>Zweck:</strong> herausfinden, welche Funktionen genutzt werden, und Fehler und
+      Abstürze finden und beheben.</li>
+    <li><strong>Kennung:</strong> eine zufällige ID, die auf Ihrem Computer entsteht. Sie ist nicht mit
+      Ihrem Namen, Ihrem Konto oder Ihrer E-Mail-Adresse verknüpft. Einstellungen → Datenschutz zeigt
+      sie und erzeugt eine neue.</li>
+    <li><strong>Auftragsverarbeiter:</strong> PostHog Inc., EU-Cloud, Server in Frankfurt am Main
+      (<code>eu.i.posthog.com</code>). Planchette weist PostHog an, keinen Standort zu ermitteln und
+      kein Personenprofil anzulegen. Ihre IP-Adresse erreicht PostHog mit jeder Anfrage, wie bei jeder
+      Verbindung; das Projekt ist so eingestellt, dass sie verworfen wird.</li>
+    <li><strong>Speicherdauer:</strong> Berichte bleiben gespeichert, solange sie dem Zweck oben
+      dienen, und werden auf Anfrage gelöscht.</li>
+    <li><strong>Transparenz:</strong> Einstellungen → Datenschutz zeigt den letzten Bericht Wort für
+      Wort und was auf den nächsten wartet.</li>
+  </ul>
+
+  <h2>Diese Website</h2>
+  <p>Diese Website ist eine statische Seite auf GitHub Pages. Sie setzt keine Cookies, hat keine
+    Analyse-Werkzeuge und lädt nichts von anderen Servern; ihre Schrift ist Teil der Seite. GitHub
+    Inc. (USA) betreibt den Server und erhält die technischen Daten jedes Besuchs, zum Beispiel Ihre
+    IP-Adresse, um die Seite auszuliefern und den Dienst sicher zu halten. Rechtsgrundlage: unser
+    berechtigtes Interesse an einer sicheren und funktionierenden Website (Art. 6 Abs. 1 lit. f
+    DSGVO). GitHub kann die Daten in den USA verarbeiten; GitHub ist nach dem EU-U.S. Data Privacy
+    Framework zertifiziert (Art. 45 DSGVO). Siehe das
+    <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" hreflang="en">GitHub
+    General Privacy Statement</a>.</p>
+  <p>Links zu GitHub, GitHub Sponsors und Ko-fi führen zu diesen Diensten, mit deren eigenen
+    Datenschutzbestimmungen.</p>
+
+  <h2>E-Mail</h2>
+  <p>Wenn Sie mir eine E-Mail schreiben, nutze ich Ihre Adresse und Ihre Nachricht nur für die
+    Antwort. Ich lösche sie, wenn die Sache erledigt ist, außer das Gesetz verlangt eine
+    Aufbewahrung. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO, oder Art. 6 Abs. 1 lit. b DSGVO,
+    wenn es um einen Vertrag geht.</p>
+
+  <h2>Ihre Rechte</h2>
+  <p>Nach der DSGVO haben Sie das Recht auf Auskunft, Berichtigung und Löschung Ihrer Daten, auf
+    Einschränkung der Verarbeitung, auf Widerspruch und auf Datenübertragbarkeit. Für
+    Nutzungsberichte senden Sie die zufällige ID aus Einstellungen → Datenschutz an die E-Mail-Adresse
+    oben; dann wird jeder Bericht mit dieser ID gelöscht. Sie können sich auch bei einer
+    Datenschutz-Aufsichtsbehörde beschweren, besonders in dem EU-Land, in dem Sie wohnen oder
+    arbeiten. Wo die Rechtsgrundlage ein berechtigtes Interesse ist, können Sie der Verarbeitung
+    jederzeit widersprechen (Art. 21 DSGVO).</p>
+  <p>Sie müssen keine Daten angeben. Ohne Einwilligung sendet die App keinen Nutzungsbericht und
+    funktioniert genauso. Es gibt keine automatisierte Entscheidung und kein Profiling.</p>
+</main>
+
+<footer>
+  <div class="wrap">
+    <nav aria-label="Projekt">
+      <a href="./" lang="en">Home</a>
+      <a href="https://github.com/marcello-a/Planchette">Quellcode auf GitHub</a>
+      <a href="privacy.html" hreflang="en" lang="en">Privacy (English)</a>
+      <a href="imprint.html">Impressum</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

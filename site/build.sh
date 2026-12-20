@@ -8,7 +8,7 @@
 # Plain files, no framework: it copies site/, takes the pictures from docs/images and
 # hints/ (one copy of each in the repo), and fills in {{VERSION}} (from VERSION —
 # the release workflow bumps it in its release commit, so on main it names the
-# latest release), {{SITE_URL}} and {{BUILD_DATE}} (the privacy page's last change).
+# latest release), {{SITE_URL}} and {{BUILD_DATE}} (the last change of the privacy pages).
 # .github/workflows/pages.yml runs it and publishes _site/.
 set -eu
 
@@ -18,7 +18,7 @@ OUT="${OUT:-$ROOT/_site}"
 SITE_URL="${SITE_URL:-https://marcello-a.github.io/Planchette/}"
 case "$SITE_URL" in */) ;; *) SITE_URL="$SITE_URL/" ;; esac
 VERSION="${VERSION:-$(tr -d '[:space:]' < "$ROOT/VERSION")}"
-BUILD_DATE="$(git -C "$ROOT" log -1 --format=%cs -- site/privacy.html 2>/dev/null || true)"
+BUILD_DATE="$(git -C "$ROOT" log -1 --format=%cs -- site/privacy.html site/datenschutz.html 2>/dev/null || true)"
 [ -n "$BUILD_DATE" ] || BUILD_DATE="$(date +%Y-%m-%d)"
 
 rm -rf "$OUT"
@@ -51,6 +51,8 @@ cat > "$OUT/sitemap.xml" <<EOF
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${SITE_URL}</loc></url>
   <url><loc>${SITE_URL}privacy.html</loc><lastmod>${BUILD_DATE}</lastmod></url>
+  <url><loc>${SITE_URL}datenschutz.html</loc><lastmod>${BUILD_DATE}</lastmod></url>
+  <url><loc>${SITE_URL}imprint.html</loc></url>
 </urlset>
 EOF
 # Pages would otherwise run Jekyll over the files.
