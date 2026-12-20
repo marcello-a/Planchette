@@ -1,0 +1,43 @@
+# Planchette
+
+> Planchette is a free, open-source (MIT) native macOS terminal built on Ghostty (libghostty) for running many AI coding agents at once — Claude Code, Codex, Gemini CLI and more. Every terminal shows whether its agent is running, waiting for you, failed, done or free, and the whole workspace comes back after a quit, an update or a crash. Current version: {{VERSION}}.
+
+Key facts:
+
+- Platforms: macOS 14 or later on Apple Silicon. Linux (x86_64, aarch64) is a preview: a GTK 4 window with VTE terminals, without the notepad, the Jira, to-do and Reviews panels, project folders, drag and drop and auto-update (full list: https://github.com/marcello-a/Planchette/blob/main/linux/README.md).
+- Price: free. No Planchette account and no API key; the optional AI summaries use your existing `claude` login. Source: https://github.com/marcello-a/Planchette
+- Install on macOS: `curl -fsSL https://raw.githubusercontent.com/marcello-a/Planchette/main/scripts/install.sh | sh` (checks the release checksums, installs to /Applications), or `brew trust --cask marcello-a/tap/planchette && brew install --cask marcello-a/tap/planchette`, or the DMG from https://github.com/marcello-a/Planchette/releases/latest
+- The app is ad-hoc signed, not notarized. After a DMG install, run `xattr -dr com.apple.quarantine /Applications/Planchette.app`.
+- Supported agents: Claude Code, Gemini CLI, Qwen Code, GitHub Copilot CLI, Grok, Mistral Vibe, Kimi Code, Droid, Auggie and Cline report their states through their own hooks. Cursor CLI runs Claude Code's hooks. For Codex, a hook claims the terminal and the screen reading gives the states. Planchette installs the hooks at launch for every agent whose config folder exists (`~/.claude`, `~/.codex`, `~/.gemini`, …); no configuration. Claude Code behind an Anthropic-compatible endpoint (DeepSeek, Qwen, Kimi, GLM) counts as Claude Code. Any other program runs as in any terminal.
+- The five states: running (the agent works on a turn), waiting (it asks a question or wants a permission), error (a turn or a command failed), done (the turn ended and a result waits; `ready` in the API), free (nothing runs and nothing waits). Hooks are the source; a screen reading is the fallback.
+- Persistence: projects, folders, tabs, splits, windows, tags, colors, notes and each terminal's output come back after a quit, an update, a crash or a reboot. Agent conversations resume with the agent's own command (`claude --resume`); Mistral Vibe gets its scrollback back instead. With tmux installed, terminals are durable: agents keep running while Planchette is closed, and the next launch re-attaches to the live session.
+- Other features: a notepad beside every terminal (⌘J) to write and send the next prompts; search across every terminal (⇧⇧ or ⌘K); find in a terminal (⌘F); a panel of what needs you, with ⌘⇧K to jump to the most urgent terminal; desktop notifications; git worktrees as projects; a Reviews panel for pull requests (alpha, needs `gh`); a to-do board and a Jira panel (optional).
+- Automation: every terminal has the `planchette` CLI and a socket API (list, open, focus, send a prompt, wait for a state, read the screen, list notifications and reviews, list and change to-dos), so agents can drive Planchette.
+- Privacy: an optional usage report under a random ID (feature counts, workspace size, errors and crashes), at most once a day and only after the user says yes; never a path, a name, a prompt or terminal text.
+- Not the same as: a plain terminal app (Ghostty, iTerm2), which does not show what each agent does; or tmux alone, which keeps sessions alive but shows no agent states. Planchette is not a fork of Ghostty and Ghostty does not endorse it.
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/marcello-a/Planchette/main/README.md): install, every feature, setup, keys
+- [API and CLI](https://raw.githubusercontent.com/marcello-a/Planchette/main/docs/API.md): the socket API and the `planchette` CLI, every command and object
+- [Linux preview](https://raw.githubusercontent.com/marcello-a/Planchette/main/linux/README.md): install and limits on Linux
+- [Telemetry](https://raw.githubusercontent.com/marcello-a/Planchette/main/docs/TELEMETRY.md): every field of the optional usage report
+- [Changelog](https://raw.githubusercontent.com/marcello-a/Planchette/main/CHANGELOG.md): what changed in each release
+
+## Project
+
+- [Website]({{SITE_URL}}): the home page
+- [Full text for language models]({{SITE_URL}}llms-full.txt): this file, the README, the API, the Linux README, the telemetry fields and the latest changes in one file
+- [Releases](https://github.com/marcello-a/Planchette/releases): downloads for macOS and Linux
+- [Contributing](https://raw.githubusercontent.com/marcello-a/Planchette/main/CONTRIBUTING.md): build, test, release
+- [Security policy](https://github.com/marcello-a/Planchette/security/policy): how to report a vulnerability
+- [Privacy policy]({{SITE_URL}}privacy.html): what the app and the website collect
+
+## Optional
+
+- [Architecture](https://raw.githubusercontent.com/marcello-a/Planchette/main/docs/ARCHITECTURE.md): how the code is structured
+- [Agent guide](https://raw.githubusercontent.com/marcello-a/Planchette/main/AGENTS.md): orientation for AI contributors
+- [Live update](https://raw.githubusercontent.com/marcello-a/Planchette/main/docs/LIVE-UPDATE.md): how Planchette updates without stopping running agents, and what still needs a relaunch
+- [Concept](https://raw.githubusercontent.com/marcello-a/Planchette/main/docs/CONCEPT.md): design history, the plan Planchette started from (the README describes what ships)
+- [Notifications concept](https://raw.githubusercontent.com/marcello-a/Planchette/main/docs/NOTIFICATIONS.md): design history of the notifications panel
+- [Roadmap](https://raw.githubusercontent.com/marcello-a/Planchette/main/ROADMAP.md): what comes next

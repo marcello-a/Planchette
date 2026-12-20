@@ -227,8 +227,9 @@ Also worth a second:
   editable JSON.
 - A finished or interrupted command ends its state: the "?" of a `brew install` question goes
   when the command does.
-- Notifications panel: "Needs you" first, errors before questions, oldest first; read and unread,
-  menu-bar and dock badges, and ⌘⇧K jumps to the most urgent waiting terminal.
+- Notifications panel: the terminals with news — a question, an error, a finished turn — by
+  project, favorites first; read and unread, menu-bar and dock badges, and ⌘⇧K jumps to the most
+  urgent waiting terminal.
 - **[Reviews](#reviews)** (alpha, Settings → General; the icon left of the bell, needs `gh`): the
   pull requests that ask for your review, in the same panel.
 - Snooze a terminal or a project (1 h / 2 h / tomorrow 9:00) with a reminder when it ends, or park
