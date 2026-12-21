@@ -305,6 +305,11 @@ script `hook/planchette-hook` where the helper does not run (`HookInstaller.depl
   can be dragged but no longer selected — and on a `DisclosureGroup`'s *label* it
   never receives the gesture at all, so it silently does nothing. Both cost a
   full app run to notice; the sidebar's project drag learned it the hard way.
+  A measure or a mark for a drop goes on the row it belongs to, not on the
+  `DisclosureGroup`: there it reaches every row of the group. And a hover cannot read
+  the drag's data (it arrives at the drop), so the panel learns what is dragged from
+  `DragInFlight`, which every drag the panel takes sets when it starts — a new drag
+  source that can reach the panel sets it too (`SidebarDrag.swift`).
 - **`$HOME` does not isolate an instance — `PLANCHETTE_STATE_DIR` does.**
   `NSHomeDirectory()` and the Application Support URL come from the *user record*
   on macOS and ignore the environment, so launching a second copy with a

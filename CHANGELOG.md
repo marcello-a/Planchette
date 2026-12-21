@@ -55,6 +55,12 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
   every five minutes** when you switch apps, instead of every 15 seconds.
 
 ### Fixed
+- **Dragging terminals in the project panel lands where you let go.** A terminal goes into a
+  project that has no terminal yet. Over a project row the row lights up: the terminal goes in, as
+  its last tab. Between two terminals a line shows the gap, and the terminal lands in that gap, also
+  next to a split tab and from another project. A line no longer shows under every terminal of a
+  project, and a drop the panel cannot take (a terminal on a folder) shows a "no" cursor instead
+  of doing nothing.
 - **Questions show a desktop notification in every project,** not only in main projects: one
   banner per question, none for the terminal you are looking at. A question that still waits
   after 10 minutes gets one reminder. Snoozed and parked projects stay silent.

@@ -289,6 +289,8 @@ struct TerminalAreaView: View {
                     .onDrag {
                         let item = TabDragItem.tab(tab.leaves[0])
                         appState.draggingTabItem = item
+                        // In the project panel, a tab is its first terminal (`DragInFlight`).
+                        DragInFlight.item = .terminal(tab.leaves[0])
                         return TabDragType.provider(for: item)
                     } preview: {
                         DragPreview(title: appState.tabName(for: session), symbol: "rectangle.split.2x1")

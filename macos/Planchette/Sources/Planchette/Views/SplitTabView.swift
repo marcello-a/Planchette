@@ -124,6 +124,8 @@ private struct PaneView: View {
         // replaces the default, blank one.
         .onDrag({
             appState.draggingTabItem = .pane(session.id)
+            // The project panel reads it as the terminal it is (`DragInFlight`).
+            DragInFlight.item = .terminal(session.id)
             return TabDragType.provider(for: .pane(session.id))
         }, preview: {
             DragPreview(title: appState.tabName(for: session), symbol: "rectangle.split.2x1")

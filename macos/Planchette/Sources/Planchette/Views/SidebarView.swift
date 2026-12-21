@@ -15,8 +15,10 @@ struct SidebarView: View {
     @State private var multiSelection: Set<UUID> = []
     /// Row currently under the drag (folder id or project id).
     @State private var dropTarget: UUID?
-    /// Which gap a project drag would land in, updated as the pointer moves.
-    @State private var dropSlot: DropSlot?
+    /// Where the drag under the pointer would land, updated as the pointer moves, and which
+    /// row's delegate put it there — only that row may take it away again: the next row's
+    /// "entered" can come before the last row's "exited".
+    @State private var dropHover: DropHover?
     /// Row heights, so a drop knows which half of a row the pointer is in. A
     /// reference, not a value: only a drop reads them, and a write to a value in
     /// `@State` redrew the whole sidebar — every row reports its height when it
@@ -248,12 +250,21 @@ struct SidebarView: View {
             .strokeBorder(Color.accentColor, lineWidth: dropTarget == id ? 2 : 0)
     }
 
-    /// Where a project would land: which row the pointer is over, and whether it
-    /// would go above or below it. Tracked live, so the insertion line moves with
-    /// the pointer instead of the drop being a guess you only see afterwards.
-    struct DropSlot: Equatable {
-        let rowID: UUID
-        let below: Bool
+    /// The mark of a drag in progress, and the row whose delegate set it.
+    struct DropHover: Equatable {
+        let slot: SidebarDropSlot
+        let owner: UUID
+    }
+
+    private var dropSlot: SidebarDropSlot? { dropHover?.slot }
+
+    /// The `mark` a row's delegate is given: it sets the mark, and takes away only its own.
+    private func mark(from owner: UUID) -> (SidebarDropSlot?) -> Void {
+        { slot in
+            let new = slot.map { DropHover(slot: $0, owner: owner) }
+            if new == nil, dropHover?.owner != owner { return }
+            if dropHover != new { dropHover = new }
+        }
     }
 
     /// Insert a dragged batch next to `target`. `below` picks the gap under the
@@ -270,32 +281,70 @@ struct SidebarView: View {
             before = rest.first { !ids.contains($0.id) }?.id
         }
         appState.moveGroups(ids, toFolder: folderID, before: before, inWindow: windowID)
-        dropSlot = nil
+        dropHover = nil
         dropTarget = nil
     }
 
-    /// What a drop on a project row does: projects land beside it (in its folder, wherever they
-    /// came from), a terminal joins it as its last tab.
-    private func drop(_ item: SidebarDragItem, onProject group: SessionGroup, below: Bool,
+    /// The projects listed beside `group`: its folder's, or the loose ones of this window.
+    private func siblings(of group: SessionGroup) -> [SessionGroup] {
+        let window = appState.window(for: windowID)
+        return window?.folder(of: group.id).map { appState.groups(inFolder: $0) }
+            ?? looseGroups(appState.groups(inWindow: window ?? WindowModel(id: windowID)))
+    }
+
+    /// Whether rows stand under a project's own row: its terminals while it is open, the ones
+    /// peeking out while it is folded. A merged or an empty project has none.
+    private func hasRowsUnder(_ group: SessionGroup) -> Bool {
+        let count = group.sessionIDs.count
+        if count == 0 || appState.sidebarDetails.merges(terminalCount: count) { return false }
+        return !collapsedGroups.contains(group.id) || !peeking(group).isEmpty
+    }
+
+    /// Where a drag over a project row lands: a terminal goes into the project, as its last tab
+    /// (the row is outlined); projects land above or below it. A folder is refused, and so is a
+    /// project dropped on itself.
+    private func slot(_ item: SidebarDragItem, onProject group: SessionGroup, lowerHalf: Bool) -> SidebarDropSlot? {
+        switch item {
+        case .terminal:
+            return SidebarDropSlot(rowID: group.id, place: .into)
+        case .projects(let ids):
+            guard !ids.contains(group.id) else { return nil }
+            return SidebarDropRules.projectSlot(over: group.id, lowerHalf: lowerHalf,
+                                                hasRowsUnder: hasRowsUnder(group))
+        case .folder:
+            return nil
+        }
+    }
+
+    private func drop(_ item: SidebarDragItem, onProject group: SessionGroup, at slot: SidebarDropSlot,
                       siblings: [SessionGroup]) {
         switch item {
-        case .projects(let ids): dropNext(to: group, below: below, ids: ids, siblings: siblings)
+        case .projects(let ids): dropNext(to: group, below: slot.place == .below, ids: ids, siblings: siblings)
         case .terminal(let id): appState.placeTerminal(id, inProject: group.id, before: nil)
         case .folder: break
         }
-        dropSlot = nil
+        dropHover = nil
         dropTarget = nil
     }
 
-    /// What a drop on a folder row does: projects go into it, a folder lands above or below it.
-    private func drop(_ item: SidebarDragItem, onFolder folder: ProjectFolder, below: Bool) {
+    /// Where a drag over a folder row lands: projects go into it (the row is outlined), a folder
+    /// above or below it. A terminal belongs in a project, not a folder: refused.
+    private func slot(_ item: SidebarDragItem, onFolder folder: ProjectFolder, lowerHalf: Bool) -> SidebarDropSlot? {
+        switch item {
+        case .projects: return SidebarDropSlot(rowID: folder.id, place: .into)
+        case .folder(let id): return id == folder.id ? nil : SidebarDropSlot(rowID: folder.id, place: lowerHalf ? .below : .above)
+        case .terminal: return nil
+        }
+    }
+
+    private func drop(_ item: SidebarDragItem, onFolder folder: ProjectFolder, at slot: SidebarDropSlot) {
         switch item {
         case .projects(let ids):
             acceptProjectDrop(ids, toFolder: folder.id, before: nil)
         case .folder(let id):
             let folders = appState.window(for: windowID)?.folders ?? []
             var before: UUID? = folder.id
-            if below {
+            if slot.place == .below {
                 // "Below this one" is "before whatever follows it"; nothing following is the end.
                 before = folders.drop { $0.id != folder.id }.dropFirst().first { $0.id != id }?.id
             }
@@ -303,32 +352,39 @@ struct SidebarView: View {
         case .terminal:
             break
         }
-        dropSlot = nil
+        dropHover = nil
         dropTarget = nil
     }
 
-    /// What a drop on a terminal row does: a terminal lands above or below it — in its project,
-    /// from this project or another one; projects land beside its project.
-    private func drop(_ item: SidebarDragItem, onTerminal session: TerminalSession, below: Bool) {
+    /// Where a drag over a terminal row lands: a terminal between this terminal's tab and its
+    /// neighbour (`SidebarDropRules.terminalSlot`) — from this project or another one; projects
+    /// after its project, so the line stands below the project's last row (`lastRowID`).
+    private func slot(_ item: SidebarDragItem, onTerminal session: TerminalSession, lowerHalf: Bool,
+                      lastRowID: UUID) -> SidebarDropSlot? {
+        guard let group = appState.groups.first(where: { $0.id == session.groupID }) else { return nil }
+        switch item {
+        case .terminal:
+            return SidebarDropRules.terminalSlot(over: session.id, lowerHalf: lowerHalf, strip: appState.tabs(of: group))
+        case .projects(let ids):
+            guard !ids.contains(group.id) else { return nil }
+            return SidebarDropSlot(rowID: lastRowID, place: .below)
+        case .folder:
+            return nil
+        }
+    }
+
+    private func drop(_ item: SidebarDragItem, onTerminal session: TerminalSession, at slot: SidebarDropSlot) {
         guard let group = appState.groups.first(where: { $0.id == session.groupID }) else { return }
         switch item {
         case .terminal(let id):
-            // The terminal becomes a tab of its own: "below this one" is "before the next tab".
-            let strip = appState.tabs(of: group)
-            var before: UUID? = session.id
-            if below, let at = TabStrip.index(of: session.id, in: strip) {
-                before = strip.dropFirst(at + 1).first { !$0.leaves.contains(id) }?.leaves.first
-            }
+            let before = SidebarDropRules.landing(at: slot, dragged: id, strip: appState.tabs(of: group))
             appState.placeTerminal(id, inProject: group.id, before: before)
         case .projects(let ids):
-            let window = appState.window(for: windowID)
-            let siblings = window?.folder(of: group.id).map { appState.groups(inFolder: $0) }
-                ?? looseGroups(appState.groups(inWindow: window ?? WindowModel(id: windowID)))
-            dropNext(to: group, below: true, ids: ids, siblings: siblings)
+            dropNext(to: group, below: true, ids: ids, siblings: siblings(of: group))
         case .folder:
             break
         }
-        dropSlot = nil
+        dropHover = nil
         dropTarget = nil
     }
 
@@ -338,12 +394,19 @@ struct SidebarView: View {
         insertionLine(folder.id)
     }
 
+    /// The mark of a drop on this row: a line in the gap above or below it, or the row outlined
+    /// when the drop goes into it.
     @ViewBuilder
     private func insertionLine(_ id: UUID) -> some View {
         if let slot = dropSlot, slot.rowID == id {
-            VStack(spacing: 0) {
-                if !slot.below { line } else { Spacer(minLength: 0) }
-                if slot.below { line } else { Spacer(minLength: 0) }
+            switch slot.place {
+            case .above:
+                VStack(spacing: 0) { line; Spacer(minLength: 0) }
+            case .below:
+                VStack(spacing: 0) { Spacer(minLength: 0); line }
+            case .into:
+                RoundedRectangle(cornerRadius: 5).strokeBorder(Color.accentColor, lineWidth: 2)
+                    .background(RoundedRectangle(cornerRadius: 5).fill(Color.accentColor.opacity(0.12)))
             }
         }
     }
@@ -447,16 +510,16 @@ struct SidebarView: View {
         .tag(folder.id)
         // On the row, not the label — see groupRow. Every row inside the folder sets its own
         // drag and its own target, which win over these.
-        .draggable(SidebarDragItem.folder(folder.id)) {
+        .draggable(DragInFlight.begin(.folder(folder.id))) {
             Label(folder.name, systemImage: "folder").padding(.horizontal, 8).padding(.vertical, 4)
         }
         .onDrop(
             of: [.json],
             delegate: SidebarDropDelegate(
-                rowID: folder.id,
                 height: { rowHeights[folder.id] ?? 26 },
-                slot: { dropSlot = $0 },
-                perform: { item, below in drop(item, onFolder: folder, below: below) }))
+                resolve: { item, lower in slot(item, onFolder: folder, lowerHalf: lower) },
+                mark: mark(from: folder.id),
+                perform: { item, slot in drop(item, onFolder: folder, at: slot) }))
     }
 
     /// A folder's open/closed state lives in the model, so it survives a
@@ -720,7 +783,8 @@ struct SidebarView: View {
         ForEach(Array(peeks.enumerated()), id: \.element.id) { index, session in
             sessionRow(session,
                        isActive: false,
-                       showBranch: appState.sharedBranch(of: group) == nil)
+                       showBranch: appState.sharedBranch(of: group) == nil,
+                       lastRowID: peeks.last?.id)
                 // A row beside the folded project, not inside it: it starts one step in, where the
                 // terminals of an open project stand, so the project's line ends at its icon.
                 .padding(.leading, Self.disclosureIndent)
@@ -775,10 +839,17 @@ struct SidebarView: View {
             // A project of one terminal is one row (Settings → Project panel → Layout): the
             // project row and the terminal row said the same thing twice.
             if appState.sidebarDetails.merges(terminalCount: sessions.count), let session = sessions.first {
-                mergedRow(group, session: session, inFolder: folder != nil)
+                dropMarked(group.id, mergedRow(group, session: session, inFolder: folder != nil))
                     .tag(group.id)
                     .listRowBackground(TreeRowBackground(folder: folder,
                                                          lines: folder?.line(isProjectRow: true, merged: true) ?? []))
+            } else if sessions.isEmpty {
+                // A project without terminals is a plain row, not a disclosure group with
+                // nothing in it: there is nothing to unfold, and a plain row is a drop target
+                // you can always hit — a terminal dragged onto an empty project went nowhere.
+                dropMarked(group.id, projectLabel(group, shared: nil))
+                    .tag(group.id)
+                    .listRowBackground(TreeRowBackground(folder: folder, lines: folder?.line(isProjectRow: true) ?? []))
             } else {
                 projectGroup(group, sessions: sessions, inFolder: folder)
             }
@@ -792,23 +863,31 @@ struct SidebarView: View {
         // the row, so a project could be dragged but no longer opened.
         // Drag a project — or the whole selection — onto a folder to file it,
         // or onto another project to land next to it in that project's folder.
-        .draggable(SidebarDragItem.projects(actionTargets(group))) { dragPreview(for: group) }
-        // Measured so the delegate can tell the upper half of the row from the
-        // lower one — that split is what makes a drop land in a chosen gap.
-        .background(
-            GeometryReader { geo in
-                Color.clear.onAppear { rowHeights[group.id] = geo.size.height }
-                    .onChange(of: geo.size.height) { _, new in rowHeights[group.id] = new }
-            }
-        )
-        .overlay(insertionLine(group.id))
+        .draggable(DragInFlight.begin(.projects(actionTargets(group)))) { dragPreview(for: group) }
+        // The measure and the mark are on the project's own row (`dropMarked`), not here: on a
+        // DisclosureGroup they reached every terminal row of it, which drew the line under
+        // each of them and measured the wrong row.
         .onDrop(
             of: [.json],
             delegate: SidebarDropDelegate(
-                rowID: group.id,
                 height: { rowHeights[group.id] ?? 24 },
-                slot: { dropSlot = $0 },
-                perform: { item, below in drop(item, onProject: group, below: below, siblings: siblings) }))
+                resolve: { item, lower in slot(item, onProject: group, lowerHalf: lower) },
+                mark: mark(from: group.id),
+                perform: { item, slot in drop(item, onProject: group, at: slot, siblings: siblings) }))
+    }
+
+    /// A row a drop is aimed at: measured, so the delegate can tell the upper half of the row from
+    /// the lower one — that split is what makes a drop land in a chosen gap — and carrying the
+    /// mark of the drop. Only on the row itself: on a DisclosureGroup both reach every row of it.
+    private func dropMarked(_ id: UUID, _ row: some View) -> some View {
+        row
+            .background(
+                GeometryReader { geo in
+                    Color.clear.onAppear { rowHeights[id] = geo.size.height }
+                        .onChange(of: geo.size.height) { _, new in rowHeights[id] = new }
+                }
+            )
+            .overlay(insertionLine(id))
     }
 
     /// Whether this window shows the project's terminals right now. Only the terminal actually
@@ -926,7 +1005,8 @@ struct SidebarView: View {
             ForEach(Array(sessions.enumerated()), id: \.element.id) { row, session in
                 sessionRow(session,
                            isActive: visible && session.id == group.activeSessionID,
-                           showBranch: shared == nil)
+                           showBranch: shared == nil,
+                           lastRowID: sessions.last?.id)
                     // An open project carries its color down over its terminals: one soft wash for
                     // all of them, each row painting its own part of it (see `ProjectWash`). It
                     // belongs on the row — a background on the DisclosureGroup is given to every row
@@ -943,65 +1023,8 @@ struct SidebarView: View {
                     })
             }
         } label: {
-            HStack(spacing: 6) {
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 6) {
-                        // A parked project reads dimmed and carries the pause
-                        // glyph: it still holds its terminals, it just has
-                        // nothing to say (see `AppState.isMuted`).
-                        Text(group.name)
-                            .fontWeight(group.favorite ? .semibold : .regular)
-                            .foregroundStyle(group.active ? .primary : .secondary)
-                        if group.favorite {
-                            PixelIcon(sprite: PixelSprites.star, size: 11, tint: .yellow)
-                        }
-                        if !group.active {
-                            Image(systemName: "pause.circle")
-                                .font(.system(size: 10))
-                                .foregroundStyle(.secondary)
-                                .help(L10n.t(.inactiveProject))
-                        }
-                        if appState.shows(.snooze), let until = group.snoozedUntil, until > Date() {
-                            SnoozeBadge(until: until)
-                        }
-                    }
-                    if let shared {
-                        branchLine(shared, pr: appState.sharedPullRequest(of: group))
-                    }
-                }
-                Spacer()
-                if appState.shows(.attentionCounts) {
-                    attentionSummary(group)
-                }
-                // The colour at the right end, turning into the close button on hover — the
-                // badges stay readable while you reach for it.
-                ColorDotOrClose(color: group.color, hovered: hoveredGroup == group.id) { confirmClose(group) }
-            }
-            // The project's color: the same wash the project's header has in the main area, so the
-            // two read as one thing. A project without a color has none.
-            .padding(.horizontal, 4).padding(.vertical, 2)
-            .background(ProjectGradient(color: group.color, look: appState.projectColor)
-                .clipShape(RoundedRectangle(cornerRadius: 5)))
-            .contentShape(Rectangle())
-            // The List only reports a *change* of selection, so a click on the
-            // project you are already in (looking at one of its terminals)
-            // would do nothing without this.
-            //
-            // The overview is set on the next turn of the run loop, so it lands
-            // after the selection change above (which opens the active tab)
-            // whichever of the two the List delivers first. A project of one
-            // terminal has no overview worth a stop: the click opens the terminal.
-            .simultaneousGesture(TapGesture().onEnded {
-                guard !NSEvent.modifierFlags.contains(.command),
-                      !NSEvent.modifierFlags.contains(.shift) else { return }
-                DispatchQueue.main.async {
-                    appState.openProject(group, inWindow: windowID)
-                }
-            })
-            .onHover { hoveredGroup = $0 ? group.id : (hoveredGroup == group.id ? nil : hoveredGroup) }
-            .overlay(dropHighlight(group.id))
-            .contextMenu { groupMenu(group) }
-            .tag(group.id)
+            dropMarked(group.id, projectLabel(group, shared: shared))
+                .tag(group.id)
         }
         // The folder's stub to this project. A background on a DisclosureGroup reaches every
         // row of it, but its terminals set their own above, so this one is the label's alone.
@@ -1011,6 +1034,69 @@ struct SidebarView: View {
             + ((collapsedGroups.contains(group.id) ? peeking(group).isEmpty : sessions.isEmpty) ? [] : [
                 TreeLines.Line(column: .project, kind: .start, color: group.color, focused: isFocused(group)),
             ])))
+    }
+
+    /// A project's own row: its name and marks, its colour, a click that opens it, its menu.
+    /// The label of an open project, and the whole row of an empty one.
+    private func projectLabel(_ group: SessionGroup, shared: String?) -> some View {
+        HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 6) {
+                    // A parked project reads dimmed and carries the pause
+                    // glyph: it still holds its terminals, it just has
+                    // nothing to say (see `AppState.isMuted`).
+                    Text(group.name)
+                        .fontWeight(group.favorite ? .semibold : .regular)
+                        .foregroundStyle(group.active ? .primary : .secondary)
+                    if group.favorite {
+                        PixelIcon(sprite: PixelSprites.star, size: 11, tint: .yellow)
+                    }
+                    if !group.active {
+                        Image(systemName: "pause.circle")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                            .help(L10n.t(.inactiveProject))
+                    }
+                    if appState.shows(.snooze), let until = group.snoozedUntil, until > Date() {
+                        SnoozeBadge(until: until)
+                    }
+                }
+                if let shared {
+                    branchLine(shared, pr: appState.sharedPullRequest(of: group))
+                }
+            }
+            Spacer()
+            if appState.shows(.attentionCounts) {
+                attentionSummary(group)
+            }
+            // The colour at the right end, turning into the close button on hover — the
+            // badges stay readable while you reach for it.
+            ColorDotOrClose(color: group.color, hovered: hoveredGroup == group.id) { confirmClose(group) }
+        }
+        // The project's color: the same wash the project's header has in the main area, so the
+        // two read as one thing. A project without a color has none.
+        .padding(.horizontal, 4).padding(.vertical, 2)
+        .background(ProjectGradient(color: group.color, look: appState.projectColor)
+            .clipShape(RoundedRectangle(cornerRadius: 5)))
+        .contentShape(Rectangle())
+        // The List only reports a *change* of selection, so a click on the
+        // project you are already in (looking at one of its terminals)
+        // would do nothing without this.
+        //
+        // The overview is set on the next turn of the run loop, so it lands
+        // after the selection change above (which opens the active tab)
+        // whichever of the two the List delivers first. A project of one
+        // terminal has no overview worth a stop: the click opens the terminal.
+        .simultaneousGesture(TapGesture().onEnded {
+            guard !NSEvent.modifierFlags.contains(.command),
+                  !NSEvent.modifierFlags.contains(.shift) else { return }
+            DispatchQueue.main.async {
+                appState.openProject(group, inWindow: windowID)
+            }
+        })
+        .onHover { hoveredGroup = $0 ? group.id : (hoveredGroup == group.id ? nil : hoveredGroup) }
+        .overlay(dropHighlight(group.id))
+        .contextMenu { groupMenu(group) }
     }
 
     /// The project context menu. With several projects selected it acts on all
@@ -1143,8 +1229,10 @@ struct SidebarView: View {
     /// the tab bar has open. Outlined in its state colour, exactly like the tab,
     /// so the sidebar answers "which one am I in, and what is it doing" without
     /// opening the project.
+    /// `lastRowID`: the last row standing under this terminal's project. A project dragged over
+    /// the terminal lands after that project, so its line is drawn below that row.
     private func sessionRow(_ session: TerminalSession, isActive: Bool = false,
-                            showBranch: Bool = false) -> some View {
+                            showBranch: Bool = false, lastRowID: UUID? = nil) -> some View {
         // What this terminal is on: the first prompt, the last one, or the name
         // Claude Code gave the conversation — whichever Settings → Project panel
         // asks for. Its own row, so the line above can stay the fixed answer to
@@ -1266,7 +1354,7 @@ struct SidebarView: View {
         )
         // A terminal is dragged on its own — into another project, or to another place in its
         // own. It travels as a pane does, so the tab bar takes it too.
-        .draggable(SidebarDragItem.terminal(session.id)) {
+        .draggable(DragInFlight.begin(.terminal(session.id))) {
             Label(appState.tabName(for: session), systemImage: "terminal")
                 .padding(.horizontal, 8).padding(.vertical, 4)
         }
@@ -1278,10 +1366,11 @@ struct SidebarView: View {
         .onDrop(
             of: [.json],
             delegate: SidebarDropDelegate(
-                rowID: session.id,
                 height: { rowHeights[session.id] ?? 30 },
-                slot: { dropSlot = $0 },
-                perform: { item, below in drop(item, onTerminal: session, below: below) }))
+                resolve: { item, lower in slot(item, onTerminal: session, lowerHalf: lower,
+                                           lastRowID: lastRowID ?? session.id) },
+                mark: mark(from: session.id),
+                perform: { item, slot in drop(item, onTerminal: session, at: slot) }))
         .help(sessionTooltip(session))
         .contextMenu {
             SessionAttentionMenu(session: session)
