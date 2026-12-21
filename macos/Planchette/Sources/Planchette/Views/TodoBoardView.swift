@@ -454,6 +454,8 @@ private struct DragUnlessEditing: ViewModifier {
             content
         } else {
             content.onDrag {
+                // Nothing the project panel takes: no mark there (`DragInFlight`).
+                DragInFlight.item = nil
                 let provider = NSItemProvider()
                 provider.registerDataRepresentation(
                     forTypeIdentifier: TabDragItem.typeIdentifier, visibility: .ownProcess

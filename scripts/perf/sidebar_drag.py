@@ -12,6 +12,9 @@ read back from `state.json` and the control API:
   4. a terminal to another place in its own project (dropped on a terminal row)
   5. a folder above another folder
   6. a project dropped on a terminal types nothing into it (the drag is JSON, never text)
+  7. a terminal into a project that has no terminal yet (a plain row, not an empty disclosure)
+  8. a terminal from another project into the gap between two terminals (the lower half of the
+     upper one)
 
 The instance comes to the front and the pointer is moved: do not use the machine while it runs
 (about a minute; it waits for you to stop first). It needs the Accessibility permission.
@@ -35,11 +38,12 @@ def check(name, ok, detail=""):
 
 W = "00000000-0000-0000-0000-0000000000a1"
 F_ALPHA, F_BETA = "33333333-0000-0000-0000-0000000000a1", "33333333-0000-0000-0000-0000000000b1"
-P = {name: f"11111111-0000-0000-0000-00000000000{n}" for n, name in enumerate(["one", "two", "three", "four"], 1)}
+P = {name: f"11111111-0000-0000-0000-00000000000{n}" for n, name in enumerate(["one", "two", "three", "four", "empty", "pair"], 1)}
 T = {name: f"22222222-0000-0000-0000-0000000000{n:02d}" for n, name in enumerate(
-    ["t-one", "t-two-a", "t-two-b", "t-three", "t-four-a", "t-four-b", "t-four-c"], 1)}
+    ["t-one", "t-two-a", "t-two-b", "t-three", "t-four-a", "t-four-b", "t-four-c", "t-pair-a", "t-pair-b"], 1)}
 TERMINALS = {"one": ["t-one"], "two": ["t-two-a", "t-two-b"], "three": ["t-three"],
-             "four": ["t-four-a", "t-four-b", "t-four-c"]}
+             "four": ["t-four-a", "t-four-b", "t-four-c"], "empty": [],
+             "pair": ["t-pair-a", "t-pair-b"]}
 
 
 def seed(root):
@@ -47,7 +51,7 @@ def seed(root):
         groups, sessions = [], []
         for name, gid in P.items():
             ids = [T[t] for t in TERMINALS[name]]
-            groups.append({"id": gid, "name": name, "sessionIDs": ids, "activeSessionID": ids[0],
+            groups.append({"id": gid, "name": name, "sessionIDs": ids, "activeSessionID": ids[0] if ids else None,
                            "active": True, "favorite": False, "color": "none"})
             for t in TERMINALS[name]:
                 directory = f"{root}/work/{t}"
@@ -55,7 +59,7 @@ def seed(root):
                 sessions.append(Instance._session(T[t], gid, directory, t))
         state["groups"], state["sessions"] = groups, sessions
         state["windows"] = [{
-            "id": W, "groupIDs": [P["one"], P["two"], P["three"], P["four"]], "selectedGroupID": P["four"],
+            "id": W, "groupIDs": [P["one"], P["two"], P["three"], P["four"], P["empty"], P["pair"]], "selectedGroupID": P["four"],
             "showsProjectOverview": False,
             "folders": [
                 {"id": F_ALPHA, "name": "Alpha", "color": "blue", "collapsed": False, "groupIDs": [P["one"], P["two"]]},
@@ -125,14 +129,16 @@ def row(inst, name):
 
 
 def drag(inst, source, target, where="middle"):
-    """Drag the row `source` onto the row `target`: its upper edge, its middle, or its lower part."""
+    """Drag the row `source` onto the row `target`: its upper edge, its middle, its lower part
+    (just past it), or the lower half of the row itself (`lowerhalf`)."""
     s, t = row(inst, source), row(inst, target)
     sx, sy = center(s)
     tx, ty = center(t)
     # An arrow row's frame is only an estimate around its arrow: its upper half is a little
     # above the arrow's middle, not at the estimate's edge (which may be the row above).
     upper = ty - 4 if t.get("arrow") else t["y"] + 2
-    ty = {"upper": upper, "middle": ty, "lower": t["y"] + t["h"] + 6}[where]
+    ty = {"upper": upper, "middle": ty, "lower": t["y"] + t["h"] + 6,
+          "lowerhalf": t["y"] + int(t["h"] * 0.8)}[where]
     inst.drag_hover(sx, sy, tx, ty, 700, lambda: None)
     time.sleep(1.0)
 
@@ -163,6 +169,19 @@ def scenario(inst):
     order = wait_for(lambda: (s := project_terminals(inst, "four")) and s[0] == T["t-four-c"].upper() and s, 6)
     check("a terminal moves above another terminal of its project",
           order == [T[t].upper() for t in ["t-four-c", "t-four-a", "t-four-b", "t-two-b"]], project_terminals(inst, "four"))
+
+    # 7. a terminal into a project without terminals
+    drag(inst, "t-four-b", "empty")
+    empty = wait_for(lambda: project_terminals(inst, "empty") or None, 6)
+    check("a terminal moves into an empty project", empty == [T["t-four-b"].upper()], empty)
+    inst.shot("7-into-empty")
+
+    # 8. a terminal from another project into the gap between two terminals
+    drag(inst, "t-four-a", "t-pair-a", "lowerhalf")
+    pair = wait_for(lambda: (s := project_terminals(inst, "pair")) and len(s) == 3 and s, 6)
+    check("a terminal lands between two terminals of another project",
+          pair == [T[t].upper() for t in ["t-pair-a", "t-four-a", "t-pair-b"]], pair)
+    inst.shot("8-between")
 
     # 5. a folder above another folder
     drag(inst, "Beta", "Alpha", "upper")
