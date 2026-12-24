@@ -126,6 +126,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
     <key>NSAppleEventsUsageDescription</key>
     <string>Planchette reads the working directories of your open iTerm2 and Terminal windows to migrate them.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>A program running in Planchette wants to use the microphone, for example for voice input in Claude Code.</string>
 </dict>
 </plist>
 PLIST
@@ -154,8 +156,9 @@ PLIST
 # then seals it as nested code.
 #
 # Under the hardened runtime, the iTerm2 / Terminal migration (AppleScript) needs the
-# apple-events entitlement (macos/Planchette/Planchette.entitlements); only the app
-# gets it, the hook helper needs none.
+# apple-events entitlement, and a program in a terminal that records (`/voice` in Claude
+# Code) the audio-input one (macos/Planchette/Planchette.entitlements); only the app
+# gets them, the hook helper needs none.
 sign() {   # sign <path> <identifier> [entitlements]
     if [ "$SIGN_IDENTITY" = "-" ]; then
         codesign --force --sign - -i "$2" -r="designated => identifier \"$2\"" "$1"

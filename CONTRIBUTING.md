@@ -207,7 +207,7 @@ sh scripts/package.sh
 The identity signs the hook helper and the app with the hardened runtime and a secure
 timestamp, keeps the default designated requirement (which includes the team), and
 gives the app `macos/Planchette/Planchette.entitlements` (Apple events, for the
-iTerm2 / Terminal migration). With notary credentials — a keychain profile from
+iTerm2 / Terminal migration; the microphone, for voice input in a terminal). With notary credentials — a keychain profile from
 `xcrun notarytool store-credentials planchette`, or an App Store Connect API key as
 `PLANCHETTE_NOTARY_KEY` / `_KEY_ID` / `_ISSUER` — the script then notarizes and staples
 the app and the DMG. Without them it signs and stops there.

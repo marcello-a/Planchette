@@ -55,6 +55,10 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
   every five minutes** when you switch apps, instead of every 15 seconds.
 
 ### Fixed
+- **Voice input works in Claude Code.** `/voice` could not record in Planchette: macOS refused the
+  microphone without asking, because the app did not say what it is for. It asks once now.
+  Durable terminals get it after the next logout or restart of the Mac: until then they belong to
+  the version of Planchette that started their tmux server.
 - **Dragging terminals in the project panel lands where you let go.** A terminal goes into a
   project that has no terminal yet. Over a project row the row lights up: the terminal goes in, as
   its last tab. Between two terminals a line shows the gap, and the terminal lands in that gap, also
