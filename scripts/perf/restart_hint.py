@@ -137,7 +137,7 @@ def record(exe, root, shots_dir):
         if media.frontmost_pid() != inst.app.pid:
             raise SystemExit("another app is in front: its window would be in the picture")
         frame = subprocess.run(["osascript", "-e", f'tell application "System Events" to tell {target} to get {{position, size}} of window 1'],
-                               capture_output=True, text=True).stdout.replace(" ", "").split(",")
+                               capture_output=True, text=True).stdout.strip().replace(" ", "").split(",")
         shoot(shots_dir, "old", frame)
         press(inst, TITLE)
         time.sleep(1.2)
