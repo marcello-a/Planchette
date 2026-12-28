@@ -176,6 +176,7 @@ enum TelemetryFeature: String, CaseIterable, Codable {
     case colorSet = "color_set"
     // Updates
     case updateInstalled = "update_installed"
+    case updateOwnershipRepaired = "update_ownership_repaired"
 }
 
 /// How the app does its job, as opposed to what the user does (`TelemetryFeature`): summed since

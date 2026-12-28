@@ -214,6 +214,7 @@ enum Help {
             Entry(.autoUpdateCheck, .autoUpdateHelp, where: .helpWhereSettingsGeneral),
             Entry(.restoreAtLaunch, .restoreAtLaunchHelp, where: .helpWhereSettingsTerminals),
             Entry(.updateInstallOnQuit, .helpInstallOnQuitDetail),
+            Entry(.helpUpdateRepairTitle, .updateNeedsPassword),
         ]),
         Section(titleKey: .privacyTab, entries: [
             Entry(.telemetryToggle, .telemetryToggleHelp, where: .helpWhereSettingsPrivacy),
