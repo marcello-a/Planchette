@@ -8,6 +8,8 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 
 ## [Unreleased]
 
+## [0.2.59] — 2026-12-28
+
 ### Added
 - **Restart agents on their new version.** Claude Code, Gemini CLI and other agents update
   themselves, but every open session stays on the old version until it restarts. When Planchette
