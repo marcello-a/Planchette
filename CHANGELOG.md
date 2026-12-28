@@ -8,6 +8,14 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 
 ## [Unreleased]
 
+### Fixed
+- **Updates install again when device management takes the app away.** Tools such as
+  ManageEngine Endpoint Central turn every app in /Applications over to root from time to time,
+  and the updater then sent you to the terminal for a `sudo chown`, which lasted only until the
+  next run. Now the update dialog says so, macOS asks for your administrator password, and
+  Planchette makes the app yours again and installs the update. Without administrator rights the
+  manual download stays.
+
 ## [0.2.59] — 2026-12-28
 
 ### Added

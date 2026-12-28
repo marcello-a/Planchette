@@ -2698,6 +2698,68 @@ final class SwapScriptTests: XCTestCase {
         XCTAssertFalse(UpdateService.canReplace(bundleAt: l.workDir.path), "not an .app")
     }
 
+    // Device management turns the app over to root, in a folder the user may still write
+    // to: the updater offers the password dialog for exactly that case, and only there.
+    func testOnlyAnAppThatIsNotOursInAFolderOfOursIsGivenBack() throws {
+        let l = try layout()
+        XCTAssertFalse(UpdateService.canRepairOwnership(bundleAt: l.installed.path), "ours already")
+        try lockDown(l.installed)
+        XCTAssertTrue(UpdateService.canRepairOwnership(bundleAt: l.installed.path))
+        XCTAssertFalse(UpdateService.canRepairOwnership(bundleAt: l.workDir.path), "not an .app")
+
+        // chown runs as root: never through a link to the bundle.
+        let link = sandbox.appendingPathComponent("Link.app")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: l.installed)
+        XCTAssertFalse(UpdateService.canRepairOwnership(bundleAt: link.path))
+
+        // The real path of a temp folder starts with /private, which
+        // `resolvingSymlinksInPath` drops: such a bundle is no link either way.
+        let real = try XCTUnwrap(realpath(l.installed.path, nil))
+        defer { free(real) }
+        XCTAssertTrue(String(cString: real).hasPrefix("/private/"))
+        XCTAssertTrue(UpdateService.canRepairOwnership(bundleAt: String(cString: real)))
+
+        // A folder the user cannot write to (a standard user and /Applications): the swap
+        // could not move the app there even once it is theirs.
+        let folder = l.installed.deletingLastPathComponent()
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+        XCTAssertFalse(UpdateService.canRepairOwnership(bundleAt: l.installed.path))
+    }
+
+    // The path, the uid and the prompt are argv, never script text: a quote or a `$(…)` in
+    // the path must not become code that runs as root.
+    func testTheRepairCommandKeepsThePathOutOfTheScript() throws {
+        let path = "/Applications/It's \"$(touch x)\".app"
+        let args = UpdateService.ownershipRepairArguments(bundlePath: path, uid: 501, prompt: "Why")
+        XCTAssertEqual(Array(args.suffix(3)), ["501", path, "Why"])
+        let script = args.dropLast(3)
+        XCTAssertFalse(script.joined().contains(path))
+        XCTAssertTrue(script.joined().contains("quoted form of (item 2 of argv)"))
+        XCTAssertTrue(script.joined().contains("/usr/sbin/chown -R"))
+
+        // And osascript compiles it, so a typo cannot reach a user as an error.
+        let compiled = FileManager.default.temporaryDirectory
+            .appendingPathComponent("repair-\(UUID().uuidString).scpt")
+        defer { try? FileManager.default.removeItem(at: compiled) }
+        let run = try XCTUnwrap(Subprocess.run(
+            "/usr/bin/osacompile", Array(script) + ["-o", compiled.path], stderr: .capture))
+        XCTAssertTrue(run.succeeded, run.stderrString)
+    }
+
+    func testTheRepairOutcomeIsReadFromOsascript() {
+        typealias R = UpdateService.OwnershipRepair
+        XCTAssertEqual(R.from(status: 0, timedOut: false, stderr: ""), .repaired)
+        XCTAssertEqual(
+            R.from(status: 1, timedOut: false, stderr: "0:180: execution error: User canceled. (-128)\n"),
+            .cancelled)
+        XCTAssertEqual(
+            R.from(status: 1, timedOut: false, stderr: "chown: Operation not permitted (1)\n"),
+            .failed("chown: Operation not permitted (1)"))
+        XCTAssertEqual(R.from(status: -1, timedOut: true, stderr: ""), .failed("timed out"))
+        XCTAssertEqual(R.from(status: 1, timedOut: false, stderr: ""), .failed("exit 1"))
+    }
+
     // And the next swap clears what the last one had to leave, once it can.
     func testTheNextSwapRemovesWhatAnEarlierOneLeft() throws {
         let l = try layout()

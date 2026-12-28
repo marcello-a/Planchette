@@ -292,10 +292,12 @@ final class UpdateService: ObservableObject {
            let zipURL = trusted(zip.browserDownloadURL),
            let checksumURL = release.asset(named: "SHA256SUMS")
                .flatMap({ trusted($0.browserDownloadURL) }),
-           canReplaceBundle {
+           canReplaceBundle || canRepairOwnership {
             let alert = NSAlert()
             alert.messageText = L10n.t(.updateAvailable, version)
-            alert.informativeText = L10n.t(.updateInstallBody)
+            alert.informativeText = canReplaceBundle
+                ? L10n.t(.updateInstallBody)
+                : L10n.t(.updateInstallBody) + "\n\n" + L10n.t(.updateNeedsPassword)
             alert.accessoryView = whatsNew(release)
             // Install & Relaunch first: the top button is the highlighted default, and it is the
             // one that takes the update. The session comes back by itself (no restore question).
@@ -309,12 +311,14 @@ final class UpdateService: ObservableObject {
             switch await ModalAlert.run(alert) {
             case .alertFirstButtonReturn:
                 Task {
+                    guard await makeBundleReplaceable(version: version) else { return }
                     await install(
                         zipURL: zipURL, checksumURL: checksumURL,
                         version: version, mode: .now)
                 }
             case .alertSecondButtonReturn:
                 Task {
+                    guard await makeBundleReplaceable(version: version) else { return }
                     await install(
                         zipURL: zipURL, checksumURL: checksumURL,
                         version: version, mode: .onQuit)
@@ -354,14 +358,111 @@ final class UpdateService: ObservableObject {
     /// (a Finder copy that asked for a password) fails. Whether such a folder can
     /// still be renamed in place depends on the macOS version — macOS 15 refuses,
     /// later versions allow it — and it can never be deleted, so the swap is not
-    /// tried at all: the manual path is offered, with the one command that makes the
-    /// app the user's again.
+    /// tried as it is: the updater first gives the app back to the user
+    /// (`canRepairOwnership`), or offers the manual path where it cannot.
     nonisolated static func canReplace(bundleAt path: String) -> Bool {
         guard path.hasSuffix(".app") else { return false }
         let fm = FileManager.default
         return fm.isWritableFile(atPath: (path as NSString).deletingLastPathComponent)
             && fm.isWritableFile(atPath: path)
             && fm.isWritableFile(atPath: (path as NSString).appendingPathComponent("Contents"))
+    }
+
+    /// The bundle belongs to another user, but macOS can give it back with one
+    /// administrator password (see `canRepairOwnership(bundleAt:)`).
+    private var canRepairOwnership: Bool { Self.canRepairOwnership(bundleAt: Bundle.main.bundlePath) }
+
+    /// An app the swap helper cannot replace only because another user owns it, in a
+    /// folder this user may write to. Device management (ManageEngine Endpoint Central)
+    /// turns every app in /Applications over to root from time to time, so a `chown`
+    /// typed once in a terminal lasted until its next run, and every update after
+    /// that took the manual path again. Here the updater asks macOS for an
+    /// administrator password and gives the app back before each update that needs
+    /// it. Not offered for a folder the user cannot write to (a standard user and
+    /// /Applications): giving the app back would not let the swap move it there.
+    nonisolated static func canRepairOwnership(bundleAt path: String) -> Bool {
+        guard path.hasSuffix(".app"), !canReplace(bundleAt: path) else { return false }
+        // chown runs as root on this path: only on the bundle itself, never on a link to
+        // it. The bundle's own entry is checked (`attributesOfItem` does not follow it),
+        // not the resolved path: `resolvingSymlinksInPath` drops a leading /private, so a
+        // real bundle under /private/tmp looked like a link, and a folder above that is a
+        // link (/var, /tmp) changes nothing about what chown reaches.
+        guard (try? FileManager.default.attributesOfItem(atPath: path)[.type] as? FileAttributeType)
+                == .typeDirectory else { return false }
+        return FileManager.default.isWritableFile(atPath: (path as NSString).deletingLastPathComponent)
+    }
+
+    /// How the password dialog ended.
+    enum OwnershipRepair: Equatable {
+        case repaired
+        /// The user pressed Cancel in macOS's password dialog.
+        case cancelled
+        case failed(String)
+
+        /// osascript's answer: exit 0, or AppleScript error -128 for Cancel.
+        nonisolated static func from(status: Int32, timedOut: Bool, stderr: String) -> OwnershipRepair {
+            if !timedOut && status == 0 { return .repaired }
+            if stderr.contains("(-128)") { return .cancelled }
+            let reason = stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+            return .failed(timedOut ? "timed out" : reason.isEmpty ? "exit \(status)" : reason)
+        }
+    }
+
+    /// osascript's arguments: one fixed command run as root, `chown -R <uid> <app>`,
+    /// behind macOS's own password dialog. The uid, the path and the prompt arrive as
+    /// `argv`, never inside the script text, so nothing in them is read as code, and
+    /// `quoted form of` keeps the path one shell word. `chown -R` does not follow the
+    /// links inside the bundle. A numeric uid needs no quoting and survives a user
+    /// name with a domain in it.
+    nonisolated static func ownershipRepairArguments(bundlePath: String, uid: uid_t, prompt: String) -> [String] {
+        [
+            "-e", "on run argv",
+            "-e", "do shell script \"/usr/sbin/chown -R \" & quoted form of (item 1 of argv) & \" \" & quoted form of (item 2 of argv) with prompt (item 3 of argv) with administrator privileges",
+            "-e", "end run",
+            String(uid), bundlePath, prompt,
+        ]
+    }
+
+    /// Before an in-app install: give the app back to this user when another one owns
+    /// it. True when the swap can go ahead. Cancel in the password dialog counts as
+    /// "Later"; a failure says why and shows the command that does it by hand.
+    private func makeBundleReplaceable(version: String) async -> Bool {
+        if canReplaceBundle { return true }
+        let path = Bundle.main.bundlePath
+        guard Self.canRepairOwnership(bundleAt: path) else { return false }
+        let arguments = Self.ownershipRepairArguments(
+            bundlePath: path, uid: getuid(), prompt: L10n.t(.updateRepairPrompt))
+        // The dialog waits for the user, so the deadline is generous; off the main
+        // thread, so terminals keep running while it is open.
+        let output = await Task.detached(priority: .userInitiated) {
+            Subprocess.run("/usr/bin/osascript", arguments, timeout: 600, stderr: .capture)
+        }.value
+        let outcome = output.map {
+            OwnershipRepair.from(status: $0.status, timedOut: $0.timedOut, stderr: $0.stderrString)
+        } ?? .failed("osascript did not start")
+        switch outcome {
+        case .repaired where canReplaceBundle:
+            Telemetry.count(.updateOwnershipRepaired)
+            Log.info("update: the app belongs to this user again")
+            return true
+        case .cancelled:
+            declinedVersion = version
+            return false
+        case .repaired:
+            showRepairFailed("chown succeeded, but the app is still not writable")
+            return false
+        case .failed(let reason):
+            showRepairFailed(reason)
+            return false
+        }
+    }
+
+    private func showRepairFailed(_ reason: String) {
+        Log.error("update.ownership_repair_failed", "update: could not give the app back: \(reason)")
+        let alert = NSAlert()
+        alert.messageText = L10n.t(.updateRepairFailed)
+        alert.informativeText = reason + "\n\n" + L10n.t(.updateNotYours, Bundle.main.bundlePath)
+        ModalAlert.show(alert)
     }
 
     /// The bundle is a real `.app`, but another user owns it: say how to fix that.
