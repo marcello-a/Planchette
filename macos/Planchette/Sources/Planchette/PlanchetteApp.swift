@@ -598,6 +598,13 @@ struct ContentView: View {
                 ReviewsToolbarButton(shown: $inboxShown)
             }
         }
+        // Only while an agent can be restarted on a newer version — and while its list is open,
+        // which would otherwise vanish with the button when the last one is done.
+        if appState.agentUpdateCount > 0 || appState.agentUpdatesShownIn == window.id {
+            ToolbarItem(placement: .primaryAction) {
+                AgentUpdateToolbarButton(windowID: window.id)
+            }
+        }
         ToolbarItem(placement: .primaryAction) {
             InboxToolbarButton(shown: $inboxShown)
         }

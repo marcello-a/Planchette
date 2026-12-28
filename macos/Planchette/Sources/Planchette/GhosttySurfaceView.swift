@@ -15,6 +15,9 @@ final class GhosttySurfaceNSView: NSView {
     /// Dropped images are only pasted with ⌃V when it is — in a plain shell ⌃V
     /// is quoted-insert, so there we type the escaped path instead.
     var hasLiveClaude: () -> Bool = { false }
+    /// Whether the terminal's agent is being restarted on its new version. What you type or
+    /// paste meanwhile would run in the shell, or break the line that resumes the conversation.
+    var isRestarting: () -> Bool = { false }
     /// Whether this terminal runs inside tmux (fixed at creation, like the
     /// session's `durable` flag). tmux holds a mouse grab at all times
     /// (`mouse on` in our config), so offering a right-click to the surface
@@ -728,6 +731,7 @@ final class GhosttySurfaceNSView: NSView {
     private var translatedKeyCode: UInt16?
 
     override func keyDown(with event: NSEvent) {
+        if isRestarting() { return NSSound.beep() }
         // ⇧↩ and ⌃↩ arrive through tmux as a plain ↩; Claude Code has control keys for both.
         if isDurableTerminal, let action = DurableKeys.action(keyCode: event.keyCode, flags: event.modifierFlags),
            hasLiveClaude() {
@@ -847,6 +851,7 @@ final class GhosttySurfaceNSView: NSView {
     }
 
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        if isRestarting() { return false }
         let pb = sender.draggingPasteboard
         let action = Drop.action(
             urlString: pb.string(forType: .URL),
@@ -983,7 +988,10 @@ final class GhosttySurfaceNSView: NSView {
 
     // Standard clipboard responder selectors so the Edit menu items (Paste,
     // Copy, Select All) are enabled and routed to the surface too.
-    @objc func paste(_ sender: Any?) { pendingValid = false; performBindingAction("paste_from_clipboard") }
+    @objc func paste(_ sender: Any?) {
+        if isRestarting() { return NSSound.beep() }
+        pendingValid = false; performBindingAction("paste_from_clipboard")
+    }
     @objc func copy(_ sender: Any?) { copySelection() }
 
     /// Copy what is selected: libghostty's selection, or else, in a durable terminal,
@@ -1172,6 +1180,7 @@ final class TerminalRegistry {
                 && appState.groups.first { $0.id == session.groupID }?.activeSessionID == id
         }
         view.hasLiveClaude = { [weak appState] in appState?.hasLiveClaude(id) ?? false }
+        view.isRestarting = { [weak appState] in appState?.isRestarting(id) ?? false }
         // Keyed on the command, not the session flag: a durable-flagged session
         // without tmux installed runs a plain shell, and its right-clicks must
         // keep the normal offer-to-surface path.

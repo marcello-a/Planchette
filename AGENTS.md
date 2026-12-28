@@ -76,6 +76,7 @@ groups terminals by project. See [README.md](README.md) and
 | `ScreenDetection.swift` | Screen-based state detection (rules as data) + hook/screen arbitration |
 | `BackgroundTasks.swift` | The shells and agents Claude Code runs in the background, read off its hooks (pure, unit-tested) |
 | `ClaudeSleep.swift` | Putting idle Claude sessions to sleep and finding a terminal's `claude` process (`ClaudeSleep`, `ClaudeProcess`). Pure rules, unit-tested; the tick and the wake are in `AppState` |
+| `AgentUpdate.swift` | Agents that run an older version than the one installed. `AgentUpdateRules` (pure): which process is the agent, the installed version, when a terminal may restart, the resume line with the options it was started with, what Claude's prompt box holds. `AgentRestart` (pure): one restart as steps, from the signal to the new agent. `AgentProcess`: one sweep over the processes for all terminals. The check every 3 minutes and the loop that drives the restarts are in `AppState` (`driveRestarts`), the toolbar button and popover in `Views/AgentUpdateViews.swift` |
 | `Durable.swift` | tmux-backed terminals: agents that outlive the app (attach, reap, kill), the zsh shim that reports where commands end, and when a session ended. The generated `tmux.conf` (mouse selections stay, any key leaves copy mode), and the reading of what runs in front of each shell (`panes`, `foregroundProgram`, `isDatabase`) |
 | `FileLinks.swift` | A printed path (`src/Foo.php:42`) as a ⌘-click link: `FileLink` parses and resolves it (the terminal's folder, the project, a container path by its longest tail), `FileOpenRequest` says how each IDE opens a file at a line. Pure, unit-tested; the click is `AppState.openFileLink` |
 | `Presets.swift` | Saved arrangements (`presets.json`) — a template of folders/projects/terminals, deliberately outside `state.json` |
@@ -167,6 +168,13 @@ script `hook/planchette-hook` where the helper does not run (`HookInstaller.depl
   executable path, not the name. Mark the terminal (`sleepingClaudeID`) BEFORE the signal: the
   shell reports the end at once, with exit 143, and `commandFinished` must read it as sleep
   (`free`), not as an error. A restore does not resume a sleeping terminal; focusing it does.
+- **`PLANCHETTE_SESSION` does not make a process the terminal's agent.** Everything an agent starts
+  inherits it — and Claude Code keeps a daemon (`claude daemon run`) and hosts for background
+  sessions (`claude bg-spare`, one with its own terminal), which carry the variables of whichever
+  terminal started them first and serve all the others. They run the same versioned file. Before
+  you signal a process, ask `AgentProcess.sweep`: an interactive command line, in the foreground
+  of its terminal, a job of an interactive shell. A resume line is typed only once that shell has
+  its prompt back; in a script the next command would get it.
 - **A durable terminal closes when its session ends, not when its client does.**
   libghostty turns on "wait after command" for every surface given a command, and a
   durable one runs `tmux`: after `exit` it waited on "Press any key" in its old state.

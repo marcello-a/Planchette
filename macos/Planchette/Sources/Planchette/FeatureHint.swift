@@ -10,6 +10,8 @@ enum FeatureHint: String, CaseIterable, Codable {
     case jira
     /// ⌘⇧K: the terminal that asks, from anywhere. Raw value `jump` names the GIF.
     case jumpToWaiting = "jump"
+    /// "Restart all" for agents that run an old version. Raw value `restart` names the GIF.
+    case agentUpdate = "restart"
 
     /// The picture: `hints/<name>.gif` in the repository, `Contents/Resources/hints` in the app.
     var mediaName: String { rawValue }

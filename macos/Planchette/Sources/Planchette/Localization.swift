@@ -121,6 +121,7 @@ enum LKey: String, CaseIterable {
     case notepadHintBody, notepadHintTry
     case notepadHintTitle, hintHide
     case jumpHintTitle, jumpHintBody, jumpHintTry
+    case agentUpdateHintTitle, agentUpdateHintBody, agentUpdateHintTry
     case notepadSettingsSection, notepadReturnsTitle, notepadReturnsOne, notepadReturnsOneHelp, notepadReturnsTwo, notepadReturnsTwoHelp, notepadReturnsThree, notepadReturnsThreeHelp
     case notepadAfterTitle, notepadAfterRemove, notepadAfterRemoveHelp, notepadAfterStrike, notepadAfterStrikeHelp, notepadAfterKeep, notepadAfterKeepHelp
     case renameGroup, renameTerminal, startupCommandPrompt, newTagTitle
@@ -243,6 +244,7 @@ enum LKey: String, CaseIterable {
 
     // Notifications panel (right sidebar)
     case notificationsPanel, notificationsPanelHelp, onlyActive, onlyActiveHelp, includeRunning, includeRunningHelp
+    case agentUpdateTitle, agentUpdateButtonHelp, agentUpdateHelp, agentUpdateRestartAll, agentUpdateWaits, agentUpdateByHand, agentUpdateNothing, agentUpdateRestarting, agentUpdatePromptHeld, agentUpdateAnyway, agentUpdateAnywayHelp, agentUpdateCancel
     case onlyUnread, onlyUnreadHelp, markAllRead, unreadCountHelp, markRead, markUnread
 
     // Empty states
@@ -407,6 +409,18 @@ enum L10n {
 
     // MARK: English (base)
     private static let en: [LKey: String] = [
+        .agentUpdateTitle: "Agent updates installed",
+        .agentUpdateButtonHelp: "An agent update is installed, but terminals still run the old version. Click to restart them in the same conversation.",
+        .agentUpdateHelp: "Claude Code, Gemini CLI and other agents update themselves, but a running session stays on the old version. A restart ends each agent and starts it again in the same conversation, on the new version. A terminal that works, asks or runs something in the background restarts as soon as it is idle. A half-written prompt in Claude Code holds its restart back; in other agents it is lost.",
+        .agentUpdateRestartAll: "Restart %d terminal(s)",
+        .agentUpdateWaits: "Restarts when idle",
+        .agentUpdateByHand: "Restart by hand",
+        .agentUpdateNothing: "Every agent runs the version installed.",
+        .agentUpdateRestarting: "Restarting…",
+        .agentUpdatePromptHeld: "Text in the prompt",
+        .agentUpdateAnyway: "Restart anyway",
+        .agentUpdateAnywayHelp: "Restarts now. The text in the prompt is lost.",
+        .agentUpdateCancel: "Do not restart",
         .langSystem: "System", .settingsTitle: "Settings", .language: "Language",
         .appearance: "Appearance", .aiSection: "AI",
         .appearanceLight: "Light", .appearanceDark: "Dark", .appearanceHelp: "Light, dark, or follow the system", .settingsHelp: "Open settings (⌘,)",
@@ -425,6 +439,7 @@ enum L10n {
         .notepadRunLine: "Add prompt to the terminal and run it", .notepadRunHelp: "Add this prompt to the terminal and press Return, so it runs now. ⌘↩ in the prompt does the same.",
         .notepadHintBody: "Write your prompts ahead of time. Send each one with a click: as a draft, or run at once.", .notepadHintTry: "Open the notepad", 
         .notepadHintTitle: "Queue your prompts", .hintHide: "Don't show tips again",
+        .agentUpdateHintTitle: "Restart all agents at once", .agentUpdateHintBody: "This agent updated itself, but it still runs the old version. Restart all of them with one click and keep every chat.", .agentUpdateHintTry: "Show me",
         .jumpHintTitle: "Jump to the agent that asks", .jumpHintBody: "Press ⌘⇧K to open the terminal that waits for you, from wherever you are.", .jumpHintTry: "Try it",
         .notepadSettingsSection: "Notepad", .notepadReturnsTitle: "A prompt ends after", .notepadReturnsOne: "One Return", .notepadReturnsOneHelp: "Every line is a prompt.", .notepadReturnsTwo: "Two Returns", .notepadReturnsTwoHelp: "A blank line ends a prompt, so a prompt can be several lines long. This is the default.", .notepadReturnsThree: "Three Returns", .notepadReturnsThreeHelp: "Two blank lines end a prompt; a single blank line stays inside it.",
         .notepadAfterTitle: "After a prompt is loaded", .notepadAfterRemove: "Remove it", .notepadAfterRemoveHelp: "The pad keeps only what is still to do. ⌘Z gives a prompt back.", .notepadAfterStrike: "Strike it through", .notepadAfterStrikeHelp: "It stays, with a line through it, and is written as ~~…~~. Delete the marks to bring it back.", .notepadAfterKeep: "Leave it as it is", .notepadAfterKeepHelp: "Nothing changes in the pad.",
@@ -944,6 +959,18 @@ enum L10n {
 
     // MARK: German
     private static let de: [LKey: String] = [
+        .agentUpdateTitle: "Agent-Updates installiert",
+        .agentUpdateButtonHelp: "Ein Agent-Update ist installiert, aber Terminals laufen noch mit der alten Version. Klicke, um sie in derselben Unterhaltung neu zu starten.",
+        .agentUpdateHelp: "Claude Code, Gemini CLI und andere Agents aktualisieren sich selbst, aber eine laufende Sitzung bleibt auf der alten Version. Ein Neustart beendet jeden Agent und startet ihn in derselben Unterhaltung neu, auf der neuen Version. Ein Terminal, das arbeitet, fragt oder im Hintergrund etwas laufen lässt, startet neu, sobald es untätig ist. Ein halb geschriebener Prompt in Claude Code hält den Neustart zurück; in anderen Agents geht er verloren.",
+        .agentUpdateRestartAll: "%d Terminal(s) neu starten",
+        .agentUpdateWaits: "Startet neu, wenn untätig",
+        .agentUpdateByHand: "Von Hand neu starten",
+        .agentUpdateNothing: "Jeder Agent läuft mit der installierten Version.",
+        .agentUpdateRestarting: "Startet neu …",
+        .agentUpdatePromptHeld: "Text im Prompt",
+        .agentUpdateAnyway: "Trotzdem neu starten",
+        .agentUpdateAnywayHelp: "Startet jetzt neu. Der Text im Prompt geht verloren.",
+        .agentUpdateCancel: "Nicht neu starten",
         .langSystem: "System", .settingsTitle: "Einstellungen", .language: "Sprache",
         .appearance: "Darstellung", .aiSection: "KI",
         .appearanceLight: "Hell", .appearanceDark: "Dunkel", .appearanceHelp: "Hell, dunkel oder dem System folgen", .settingsHelp: "Einstellungen öffnen (⌘,)",
@@ -962,6 +989,7 @@ enum L10n {
         .notepadRunLine: "Prompt in das Terminal laden und ausführen", .notepadRunHelp: "Diesen Prompt in das Terminal laden und Return drücken, er läuft also sofort. ⌘↩ im Prompt macht dasselbe.",
         .notepadHintBody: "Schreibe deine Prompts im Voraus. Sende jeden mit einem Klick: als Entwurf oder sofort ausgeführt.", .notepadHintTry: "Notizzettel öffnen", 
         .notepadHintTitle: "Prompts vorbereiten", .hintHide: "Tipps nicht mehr zeigen",
+        .agentUpdateHintTitle: "Alle Agents auf einmal neu starten", .agentUpdateHintBody: "Dieser Agent hat ein Update bekommen, läuft aber noch auf der alten Version. Starte alle mit einem Klick neu und behalte jeden Chat.", .agentUpdateHintTry: "Zeig es mir",
         .jumpHintTitle: "Zum Agent, der fragt", .jumpHintBody: "Drücke ⌘⇧K und du bist im Terminal, das auf dich wartet, egal wo du gerade bist.", .jumpHintTry: "Ausprobieren",
         .notepadSettingsSection: "Notizzettel", .notepadReturnsTitle: "Ein Prompt endet nach", .notepadReturnsOne: "Einem Return", .notepadReturnsOneHelp: "Jede Zeile ist ein Prompt.", .notepadReturnsTwo: "Zwei Returns", .notepadReturnsTwoHelp: "Eine Leerzeile beendet einen Prompt, er kann also mehrere Zeilen lang sein. Das ist die Voreinstellung.", .notepadReturnsThree: "Drei Returns", .notepadReturnsThreeHelp: "Zwei Leerzeilen beenden einen Prompt; eine einzelne bleibt darin.",
         .notepadAfterTitle: "Nachdem ein Prompt geladen wurde", .notepadAfterRemove: "Entfernen", .notepadAfterRemoveHelp: "Der Notizzettel behält nur, was noch zu tun ist. ⌘Z holt einen Prompt zurück.", .notepadAfterStrike: "Durchstreichen", .notepadAfterStrikeHelp: "Er bleibt, mit einem Strich durch, und steht als ~~…~~ im Text. Die Zeichen löschen holt ihn zurück.", .notepadAfterKeep: "Unverändert lassen", .notepadAfterKeepHelp: "Im Notizzettel ändert sich nichts.",
@@ -1481,6 +1509,18 @@ enum L10n {
 
     // MARK: French
     private static let fr: [LKey: String] = [
+        .agentUpdateTitle: "Mises à jour d'agents installées",
+        .agentUpdateButtonHelp: "Une mise à jour d'agent est installée, mais des terminaux utilisent encore l'ancienne version. Cliquez pour les redémarrer dans la même conversation.",
+        .agentUpdateHelp: "Claude Code, Gemini CLI et d'autres agents se mettent à jour eux-mêmes, mais une session ouverte reste sur l'ancienne version. Un redémarrage arrête chaque agent et le relance dans la même conversation, sur la nouvelle version. Un terminal qui travaille, pose une question ou exécute quelque chose en arrière-plan redémarre dès qu'il est inactif. Dans Claude Code, un prompt commencé retient le redémarrage ; dans les autres agents, il est perdu.",
+        .agentUpdateRestartAll: "Redémarrer %d terminal(aux)",
+        .agentUpdateWaits: "Redémarre une fois inactif",
+        .agentUpdateByHand: "À redémarrer à la main",
+        .agentUpdateNothing: "Tous les agents utilisent la version installée.",
+        .agentUpdateRestarting: "Redémarrage…",
+        .agentUpdatePromptHeld: "Texte dans le prompt",
+        .agentUpdateAnyway: "Redémarrer quand même",
+        .agentUpdateAnywayHelp: "Redémarre maintenant. Le texte du prompt est perdu.",
+        .agentUpdateCancel: "Ne pas redémarrer",
         .langSystem: "Système", .settingsTitle: "Réglages", .language: "Langue",
         .appearance: "Apparence", .aiSection: "IA",
         .appearanceLight: "Clair", .appearanceDark: "Sombre", .appearanceHelp: "Clair, sombre ou suivre le système", .settingsHelp: "Ouvrir les réglages (⌘,)",
@@ -1499,6 +1539,7 @@ enum L10n {
         .notepadRunLine: "Charger le prompt dans le terminal et l'exécuter", .notepadRunHelp: "Charger ce prompt dans le terminal et appuyer sur Entrée : il s'exécute tout de suite. ⌘↩ dans le prompt fait de même.",
         .notepadHintBody: "Écrivez vos prompts à l'avance. Envoyez chacun d'un clic : en brouillon, ou exécuté tout de suite.", .notepadHintTry: "Ouvrir le bloc-notes", 
         .notepadHintTitle: "Préparez vos prompts", .hintHide: "Ne plus afficher les astuces",
+        .agentUpdateHintTitle: "Redémarrez tous les agents d'un coup", .agentUpdateHintBody: "Cet agent s'est mis à jour, mais tourne encore sur l'ancienne version. Redémarrez-les tous en un clic et gardez chaque conversation.", .agentUpdateHintTry: "Montrer",
         .jumpHintTitle: "Allez à l'agent qui demande", .jumpHintBody: "Appuyez sur ⌘⇧K pour ouvrir le terminal qui vous attend, où que vous soyez.", .jumpHintTry: "Essayer",
         .notepadSettingsSection: "Bloc-notes", .notepadReturnsTitle: "Un prompt se termine après", .notepadReturnsOne: "Un retour", .notepadReturnsOneHelp: "Chaque ligne est un prompt.", .notepadReturnsTwo: "Deux retours", .notepadReturnsTwoHelp: "Une ligne vide termine un prompt, qui peut donc compter plusieurs lignes. C'est le réglage par défaut.", .notepadReturnsThree: "Trois retours", .notepadReturnsThreeHelp: "Deux lignes vides terminent un prompt ; une seule reste à l'intérieur.",
         .notepadAfterTitle: "Après le chargement d'un prompt", .notepadAfterRemove: "Le supprimer", .notepadAfterRemoveHelp: "Le bloc-notes ne garde que ce qui reste à faire. ⌘Z rend un prompt.", .notepadAfterStrike: "Le barrer", .notepadAfterStrikeHelp: "Il reste, barré, et s'écrit ~~…~~ dans le texte. Supprimer les marques le rétablit.", .notepadAfterKeep: "Le laisser tel quel", .notepadAfterKeepHelp: "Rien ne change dans le bloc-notes.",
@@ -2018,6 +2059,18 @@ enum L10n {
 
     // MARK: Spanish
     private static let es: [LKey: String] = [
+        .agentUpdateTitle: "Actualizaciones de agentes instaladas",
+        .agentUpdateButtonHelp: "Hay una actualización de agente instalada, pero algunos terminales siguen con la versión antigua. Haz clic para reiniciarlos en la misma conversación.",
+        .agentUpdateHelp: "Claude Code, Gemini CLI y otros agentes se actualizan solos, pero una sesión abierta sigue con la versión antigua. Un reinicio termina cada agente y lo vuelve a abrir en la misma conversación, con la versión nueva. Un terminal que trabaja, pregunta o ejecuta algo en segundo plano se reinicia en cuanto queda inactivo. En Claude Code, un prompt a medio escribir retiene el reinicio; en los demás agentes se pierde.",
+        .agentUpdateRestartAll: "Reiniciar %d terminal(es)",
+        .agentUpdateWaits: "Se reinicia al quedar inactivo",
+        .agentUpdateByHand: "Reiniciar a mano",
+        .agentUpdateNothing: "Todos los agentes usan la versión instalada.",
+        .agentUpdateRestarting: "Reiniciando…",
+        .agentUpdatePromptHeld: "Texto en el prompt",
+        .agentUpdateAnyway: "Reiniciar igualmente",
+        .agentUpdateAnywayHelp: "Reinicia ahora. El texto del prompt se pierde.",
+        .agentUpdateCancel: "No reiniciar",
         .langSystem: "Sistema", .settingsTitle: "Ajustes", .language: "Idioma",
         .appearance: "Apariencia", .aiSection: "IA",
         .appearanceLight: "Claro", .appearanceDark: "Oscuro", .appearanceHelp: "Claro, oscuro o seguir el sistema", .settingsHelp: "Abrir ajustes (⌘,)",
@@ -2036,6 +2089,7 @@ enum L10n {
         .notepadRunLine: "Cargar el prompt en el terminal y ejecutarlo", .notepadRunHelp: "Cargar este prompt en el terminal y pulsar Intro: se ejecuta al momento. ⌘↩ en el prompt hace lo mismo.",
         .notepadHintBody: "Escribe tus prompts de antemano. Envía cada uno con un clic: como borrador o ejecutado al momento.", .notepadHintTry: "Abrir el bloc de notas", 
         .notepadHintTitle: "Prepara tus prompts", .hintHide: "No volver a mostrar consejos",
+        .agentUpdateHintTitle: "Reinicia todos los agentes a la vez", .agentUpdateHintBody: "Este agente se ha actualizado, pero sigue en la versión anterior. Reinícialos todos con un clic y conserva cada chat.", .agentUpdateHintTry: "Mostrar",
         .jumpHintTitle: "Ve al agente que pregunta", .jumpHintBody: "Pulsa ⌘⇧K para abrir el terminal que te espera, estés donde estés.", .jumpHintTry: "Probar",
         .notepadSettingsSection: "Bloc de notas", .notepadReturnsTitle: "Un prompt termina tras", .notepadReturnsOne: "Un Intro", .notepadReturnsOneHelp: "Cada línea es un prompt.", .notepadReturnsTwo: "Dos Intros", .notepadReturnsTwoHelp: "Una línea en blanco termina un prompt, que puede tener varias líneas. Es lo predeterminado.", .notepadReturnsThree: "Tres Intros", .notepadReturnsThreeHelp: "Dos líneas en blanco terminan un prompt; una sola se queda dentro.",
         .notepadAfterTitle: "Después de cargar un prompt", .notepadAfterRemove: "Quitarlo", .notepadAfterRemoveHelp: "El bloc de notas conserva solo lo pendiente. ⌘Z devuelve un prompt.", .notepadAfterStrike: "Tacharlo", .notepadAfterStrikeHelp: "Se queda, tachado, y se escribe como ~~…~~ en el texto. Borrar las marcas lo recupera.", .notepadAfterKeep: "Dejarlo como está", .notepadAfterKeepHelp: "No cambia nada en el bloc de notas.",
@@ -2555,6 +2609,18 @@ enum L10n {
 
     // MARK: Italian
     private static let it: [LKey: String] = [
+        .agentUpdateTitle: "Aggiornamenti degli agenti installati",
+        .agentUpdateButtonHelp: "È installato un aggiornamento di un agente, ma alcuni terminali usano ancora la versione precedente. Fai clic per riavviarli nella stessa conversazione.",
+        .agentUpdateHelp: "Claude Code, Gemini CLI e altri agenti si aggiornano da soli, ma una sessione aperta resta sulla versione precedente. Un riavvio chiude ogni agente e lo riapre nella stessa conversazione, con la nuova versione. Un terminale che lavora, fa una domanda o esegue qualcosa in background si riavvia appena è inattivo. In Claude Code un prompt scritto a metà trattiene il riavvio; negli altri agenti va perso.",
+        .agentUpdateRestartAll: "Riavvia %d terminale/i",
+        .agentUpdateWaits: "Si riavvia quando è inattivo",
+        .agentUpdateByHand: "Da riavviare a mano",
+        .agentUpdateNothing: "Tutti gli agenti usano la versione installata.",
+        .agentUpdateRestarting: "Riavvio in corso…",
+        .agentUpdatePromptHeld: "Testo nel prompt",
+        .agentUpdateAnyway: "Riavvia comunque",
+        .agentUpdateAnywayHelp: "Riavvia ora. Il testo nel prompt va perso.",
+        .agentUpdateCancel: "Non riavviare",
         .langSystem: "Sistema", .settingsTitle: "Impostazioni", .language: "Lingua",
         .appearance: "Aspetto", .aiSection: "IA",
         .appearanceLight: "Chiaro", .appearanceDark: "Scuro", .appearanceHelp: "Chiaro, scuro o segui il sistema", .settingsHelp: "Apri impostazioni (⌘,)",
@@ -2573,6 +2639,7 @@ enum L10n {
         .notepadRunLine: "Carica il prompt nel terminale ed eseguilo", .notepadRunHelp: "Carica questo prompt nel terminale e preme Invio: viene eseguito subito. ⌘↩ nel prompt fa lo stesso.",
         .notepadHintBody: "Scrivi i prompt in anticipo. Invia ciascuno con un clic: come bozza o eseguito subito.", .notepadHintTry: "Apri il blocco note", 
         .notepadHintTitle: "Prepara i prompt", .hintHide: "Non mostrare più i suggerimenti",
+        .agentUpdateHintTitle: "Riavvia tutti gli agenti insieme", .agentUpdateHintBody: "Questo agente si è aggiornato, ma usa ancora la vecchia versione. Riavviali tutti con un clic e conserva ogni chat.", .agentUpdateHintTry: "Mostra",
         .jumpHintTitle: "Vai all'agente che chiede", .jumpHintBody: "Premi ⌘⇧K per aprire il terminale che ti aspetta, ovunque tu sia.", .jumpHintTry: "Prova",
         .notepadSettingsSection: "Blocco note", .notepadReturnsTitle: "Un prompt termina dopo", .notepadReturnsOne: "Un Invio", .notepadReturnsOneHelp: "Ogni riga è un prompt.", .notepadReturnsTwo: "Due Invii", .notepadReturnsTwoHelp: "Una riga vuota termina un prompt, che può quindi essere di più righe. È l'impostazione predefinita.", .notepadReturnsThree: "Tre Invii", .notepadReturnsThreeHelp: "Due righe vuote terminano un prompt; una sola resta all'interno.",
         .notepadAfterTitle: "Dopo aver caricato un prompt", .notepadAfterRemove: "Rimuoverlo", .notepadAfterRemoveHelp: "Il blocco note tiene solo ciò che resta da fare. ⌘Z restituisce un prompt.", .notepadAfterStrike: "Barrarlo", .notepadAfterStrikeHelp: "Resta, barrato, e nel testo è scritto ~~…~~. Eliminare i segni lo ripristina.", .notepadAfterKeep: "Lasciarlo com'è", .notepadAfterKeepHelp: "Nel blocco note non cambia nulla.",
@@ -3092,6 +3159,18 @@ enum L10n {
 
     // MARK: Dutch
     private static let nl: [LKey: String] = [
+        .agentUpdateTitle: "Agent-updates geïnstalleerd",
+        .agentUpdateButtonHelp: "Er is een agent-update geïnstalleerd, maar terminals draaien nog de oude versie. Klik om ze in hetzelfde gesprek opnieuw te starten.",
+        .agentUpdateHelp: "Claude Code, Gemini CLI en andere agents werken zichzelf bij, maar een lopende sessie blijft op de oude versie. Een herstart beëindigt elke agent en start hem opnieuw in hetzelfde gesprek, op de nieuwe versie. Een terminal die werkt, iets vraagt of iets op de achtergrond draait, start opnieuw zodra hij inactief is. In Claude Code houdt een half geschreven prompt de herstart tegen; in andere agents gaat die verloren.",
+        .agentUpdateRestartAll: "%d terminal(s) opnieuw starten",
+        .agentUpdateWaits: "Start opnieuw als hij inactief is",
+        .agentUpdateByHand: "Met de hand herstarten",
+        .agentUpdateNothing: "Elke agent draait de geïnstalleerde versie.",
+        .agentUpdateRestarting: "Start opnieuw…",
+        .agentUpdatePromptHeld: "Tekst in de prompt",
+        .agentUpdateAnyway: "Toch opnieuw starten",
+        .agentUpdateAnywayHelp: "Start nu opnieuw. De tekst in de prompt gaat verloren.",
+        .agentUpdateCancel: "Niet opnieuw starten",
         .langSystem: "Systeem", .settingsTitle: "Instellingen", .language: "Taal",
         .appearance: "Weergave", .aiSection: "AI",
         .appearanceLight: "Licht", .appearanceDark: "Donker", .appearanceHelp: "Licht, donker of het systeem volgen", .settingsHelp: "Instellingen openen (⌘,)",
@@ -3110,6 +3189,7 @@ enum L10n {
         .notepadRunLine: "Prompt in de terminal laden en uitvoeren", .notepadRunHelp: "Deze prompt in de terminal laden en op Return drukken: hij wordt meteen uitgevoerd. ⌘↩ in de prompt doet hetzelfde.",
         .notepadHintBody: "Schrijf je prompts vooraf. Stuur ze met één klik: als concept of meteen uitgevoerd.", .notepadHintTry: "Notitieblok openen", 
         .notepadHintTitle: "Prompts klaarzetten", .hintHide: "Tips niet meer tonen",
+        .agentUpdateHintTitle: "Herstart alle agents in één keer", .agentUpdateHintBody: "Deze agent is bijgewerkt, maar draait nog op de oude versie. Herstart ze allemaal met één klik en behoud elke chat.", .agentUpdateHintTry: "Laat zien",
         .jumpHintTitle: "Spring naar de agent die iets vraagt", .jumpHintBody: "Druk op ⌘⇧K om de terminal te openen die op je wacht, waar je ook bent.", .jumpHintTry: "Probeer het",
         .notepadSettingsSection: "Notitieblok", .notepadReturnsTitle: "Een prompt eindigt na", .notepadReturnsOne: "Eén keer Return", .notepadReturnsOneHelp: "Elke regel is een prompt.", .notepadReturnsTwo: "Twee keer Return", .notepadReturnsTwoHelp: "Een lege regel beëindigt een prompt, die dus meerdere regels lang kan zijn. Dit is de standaard.", .notepadReturnsThree: "Drie keer Return", .notepadReturnsThreeHelp: "Twee lege regels beëindigen een prompt; één lege regel blijft erin.",
         .notepadAfterTitle: "Nadat een prompt is geladen", .notepadAfterRemove: "Verwijderen", .notepadAfterRemoveHelp: "Het notitieblok bewaart alleen wat nog moet. ⌘Z haalt een prompt terug.", .notepadAfterStrike: "Doorhalen", .notepadAfterStrikeHelp: "Hij blijft staan, doorgehaald, en staat als ~~…~~ in de tekst. De tekens wissen haalt hem terug.", .notepadAfterKeep: "Laten staan", .notepadAfterKeepHelp: "Er verandert niets in het notitieblok.",
@@ -3629,6 +3709,18 @@ enum L10n {
 
     // MARK: Portuguese
     private static let pt: [LKey: String] = [
+        .agentUpdateTitle: "Atualizações de agentes instaladas",
+        .agentUpdateButtonHelp: "Há uma atualização de agente instalada, mas alguns terminais ainda usam a versão antiga. Clique para os reiniciar na mesma conversa.",
+        .agentUpdateHelp: "O Claude Code, o Gemini CLI e outros agentes atualizam-se sozinhos, mas uma sessão aberta fica na versão antiga. Um reinício termina cada agente e abre-o de novo na mesma conversa, na versão nova. Um terminal que trabalha, pergunta ou corre algo em segundo plano reinicia assim que fica inativo. No Claude Code, um prompt a meio impede o reinício; noutros agentes, perde-se.",
+        .agentUpdateRestartAll: "Reiniciar %d terminal(is)",
+        .agentUpdateWaits: "Reinicia quando inativo",
+        .agentUpdateByHand: "Reiniciar à mão",
+        .agentUpdateNothing: "Todos os agentes usam a versão instalada.",
+        .agentUpdateRestarting: "A reiniciar…",
+        .agentUpdatePromptHeld: "Texto no prompt",
+        .agentUpdateAnyway: "Reiniciar mesmo assim",
+        .agentUpdateAnywayHelp: "Reinicia agora. O texto no prompt perde-se.",
+        .agentUpdateCancel: "Não reiniciar",
         .langSystem: "Sistema", .settingsTitle: "Definições", .language: "Idioma",
         .appearance: "Aparência", .aiSection: "IA",
         .appearanceLight: "Claro", .appearanceDark: "Escuro", .appearanceHelp: "Claro, escuro ou seguir o sistema", .settingsHelp: "Abrir definições (⌘,)",
@@ -3647,6 +3739,7 @@ enum L10n {
         .notepadRunLine: "Carregar o prompt no terminal e executá-lo", .notepadRunHelp: "Carregar este prompt no terminal e premir Enter: corre logo. ⌘↩ no prompt faz o mesmo.",
         .notepadHintBody: "Escreve os teus prompts com antecedência. Envia cada um com um clique: como rascunho ou executado logo.", .notepadHintTry: "Abrir o bloco de notas", 
         .notepadHintTitle: "Prepara os teus prompts", .hintHide: "Não mostrar mais dicas",
+        .agentUpdateHintTitle: "Reinicia todos os agentes de uma vez", .agentUpdateHintBody: "Este agente atualizou-se, mas ainda corre na versão antiga. Reinicia-os todos com um clique e mantém cada conversa.", .agentUpdateHintTry: "Mostrar",
         .jumpHintTitle: "Vai ao agente que pergunta", .jumpHintBody: "Prime ⌘⇧K para abrir o terminal que espera por ti, estejas onde estiveres.", .jumpHintTry: "Experimentar",
         .notepadSettingsSection: "Bloco de notas", .notepadReturnsTitle: "Um prompt termina após", .notepadReturnsOne: "Um Enter", .notepadReturnsOneHelp: "Cada linha é um prompt.", .notepadReturnsTwo: "Dois Enters", .notepadReturnsTwoHelp: "Uma linha vazia termina um prompt, que pode ter várias linhas. É a predefinição.", .notepadReturnsThree: "Três Enters", .notepadReturnsThreeHelp: "Duas linhas vazias terminam um prompt; uma só fica lá dentro.",
         .notepadAfterTitle: "Depois de carregar um prompt", .notepadAfterRemove: "Removê-lo", .notepadAfterRemoveHelp: "O bloco de notas guarda só o que falta fazer. ⌘Z devolve um prompt.", .notepadAfterStrike: "Riscá-lo", .notepadAfterStrikeHelp: "Fica, riscado, e escreve-se ~~…~~ no texto. Apagar as marcas recupera-o.", .notepadAfterKeep: "Deixá-lo como está", .notepadAfterKeepHelp: "Nada muda no bloco de notas.",

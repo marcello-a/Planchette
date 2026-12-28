@@ -433,7 +433,8 @@ looked. `.featureHint(_:)` opens the card as a popover at its anchor half a seco
 `hintShowing` names it (a popover requested while its anchor is being created is dropped). The card
 shows `hints/<name>.gif` — in the bundle's `Resources/hints`, in a dev run in the repository — with
 `NSImageView.animates`, then a title, one line and the way to try it. The GIFs are recorded from the
-real app: `scripts/perf/notepad.py <binary> <scratch> gif` (with `HINT_GIF_OUT=hints/notepad.gif`).
+real app: `scripts/perf/notepad.py <binary> <scratch> gif` (with `HINT_GIF_OUT=hints/notepad.gif`), and
+likewise `reviews_flow.py`, `jira_panel.py`, `jump_hint.py` and `restart_hint.py`.
 
 ## Find in a terminal
 

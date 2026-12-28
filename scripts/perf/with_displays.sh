@@ -4,7 +4,13 @@
 # Keeps the displays awake while the command runs: a terminal needs an awake display to start,
 # so every GUI measurement here needs one. Afterwards the displays go back to sleep, but only
 # when nobody touched the keyboard or the mouse for 60 s.
+#
+# Refuses to start while a microphone is in use: the test windows would open over a call, and
+# over a shared screen.
 HERE=${0:A:h}
+if pmset -g assertions | grep -q "audio-in"; then
+  echo "a microphone is in use (a call?): not opening windows now" >&2; exit 75
+fi
 DISPLAYS=$(python3 -I "$HERE/perf_common.py" tool displays)
 secs=$1; shift
 caffeinate -d -u -t $secs &

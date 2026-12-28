@@ -368,6 +368,13 @@ enum Durable {
         return result.stdoutString
     }
 
+    /// What a terminal's pane shows, with its colours as escape sequences (`-e`). They tell the
+    /// grey suggestion in Claude's prompt from typed text; libghostty's text has none.
+    static func screenWithColours(of id: UUID) -> String? {
+        guard let tmux = tmuxPath() else { return nil }
+        return output(tmux, ["-L", serverName, "capture-pane", "-e", "-p", "-t", "=\(sessionName(for: id)):"])
+    }
+
     /// End a session and everything in it. Called when a terminal or a whole
     /// project is closed on purpose — without this, durable sessions would pile
     /// up in tmux forever.

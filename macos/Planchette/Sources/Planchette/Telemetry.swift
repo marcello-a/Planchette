@@ -139,6 +139,7 @@ enum TelemetryFeature: String, CaseIterable, Codable {
     case snoozed = "snoozed"
     case tagAdded = "tag_added"
     case claudeWoken = "claude_woken"
+    case agentsRestartedForUpdate = "agents_restarted_for_update"
     case ideOpened = "ide_opened"
     case fileLinkOpened = "file_link_opened"
     // Navigation

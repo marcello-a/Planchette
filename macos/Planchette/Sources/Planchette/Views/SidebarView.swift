@@ -62,7 +62,7 @@ struct SidebarView: View {
                     // Only a click on the project's own row opens the overview
                     // (the tap gesture on the row label) — and not even that for
                     // a project of one terminal, which opens the terminal.
-                    appState.select(group: group)
+                    appState.select(group: group, byHand: true)
                 }
             }
         )
