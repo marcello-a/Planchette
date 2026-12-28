@@ -8,6 +8,8 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 
 ## [Unreleased]
 
+## [0.2.60] — 2026-12-28
+
 ### Fixed
 - **Updates install again when device management takes the app away.** Tools such as
   ManageEngine Endpoint Central turn every app in /Applications over to root from time to time,
