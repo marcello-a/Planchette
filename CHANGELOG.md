@@ -8,6 +8,11 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 
 ## [Unreleased]
 
+### Changed
+- **Tags go when the work is done.** "Mark as done", "Mark project as free" and a `/clear` in the
+  agent now take a terminal's tags off, so the next task starts without the last one's labels.
+  Snoozing a terminal, parking its project or quitting the agent keeps them.
+
 ## [0.2.60] — 2026-12-28
 
 ### Fixed

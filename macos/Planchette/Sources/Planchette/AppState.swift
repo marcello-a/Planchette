@@ -893,12 +893,13 @@ final class AppState: ObservableObject {
 
     /// Park projects, or bring them back. Parking also marks their terminals free:
     /// a project that goes silent must not keep a question or a finished turn
-    /// standing, or marking it active again re-opens news that is hours old.
+    /// standing, or marking it active again re-opens news that is hours old. The tags
+    /// stay: parked work is not done, and they say where it goes on.
     func setActive(_ active: Bool, forGroups ids: [UUID]) {
         if !active { Telemetry.count(.projectParked) }
         for id in ids {
             updateGroup(id) { $0.active = active }
-            if !active { markGroupReady(id) }
+            if !active { groups.first { $0.id == id }?.sessionIDs.forEach(silence) }
         }
         // A parked project is muted (`isMuted`): its questions leave or join the badge now.
         refreshDockBadge()
@@ -3565,16 +3566,23 @@ final class AppState: ObservableObject {
     /// Focusing a terminal does NOT clear its attention state — a glance isn't
     /// an answer. `waiting`/`error` persist until the agent moves on (a hook or
     /// command result) or the user explicitly marks it free ("nothing for me
-    /// here") — which is what the context-menu action means.
+    /// here") — which is what the context-menu action means. Its tags go with it: they said
+    /// what should happen with the work that is now done.
     func markReady(_ id: UUID) {
-        setState(id, .free, settle: false)
-        markSeen(id)
+        silence(id)
+        clearTags(of: id)
     }
 
     /// Mark every terminal of a project free — "I've dealt with this project".
     func markGroupReady(_ groupID: UUID) {
         guard let group = groups.first(where: { $0.id == groupID }) else { return }
         for id in group.sessionIDs { markReady(id) }
+    }
+
+    /// Free and seen, and nothing else: the work is not done, it only stops asking.
+    private func silence(_ id: UUID) {
+        setState(id, .free, settle: false)
+        markSeen(id)
     }
 
     // MARK: Snooze ("not now — remind me then")
@@ -3940,6 +3948,7 @@ final class AppState: ObservableObject {
                 $0.firstTask = nil
             }
         }
+        if TagList.goWith(hookEvent: hookEvent, source: source) { clearTags(of: sessionID) }
         // State transition (pure, tested). Message only carried for `waiting` and for a
         // turn that failed (`StopFailure` says why).
         let newState = AttentionState.forHookEvent(
@@ -4094,6 +4103,11 @@ final class AppState: ObservableObject {
     func removeTag(_ tag: String, from sessionID: UUID) {
         guard sessions[sessionID]?.tags.contains(tag) == true else { return }
         update(sessionID) { $0.tags.removeAll { $0 == tag } }
+    }
+
+    /// Take every tag off a session.
+    func clearTags(of sessionID: UUID) {
+        update(sessionID) { $0.tags = [] }
     }
 
     /// Add a tag if the session does not already carry it. The "New tag…" prompt
