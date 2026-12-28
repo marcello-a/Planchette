@@ -73,10 +73,13 @@ enum ClaudeProcess {
     }
 
     /// Pure: whether a command line is Claude Code — the native binary, or the npm package run
-    /// by node.
+    /// by node. Not Claude's daemon and what it hosts (`AgentUpdateRules.isConversation`): they
+    /// carry the variables of the terminal that first started them.
     static func isClaude(_ argv: [String]) -> Bool {
         guard let first = argv.first else { return false }
-        if (first as NSString).lastPathComponent == "claude" { return true }
+        if (first as NSString).lastPathComponent == "claude" {
+            return AgentUpdateRules.isConversation(Array(argv.dropFirst()))
+        }
         guard (first as NSString).lastPathComponent == "node", argv.count > 1 else { return false }
         let script = argv[1]
         return (script as NSString).lastPathComponent == "claude" || script.contains("@anthropic-ai/claude-code")
@@ -87,10 +90,21 @@ enum ClaudeProcess {
     /// names that process `2.1.323`, so its name says nothing). A cheap path filter before the
     /// environment of each is read.
     private static func candidatePIDs() -> [pid_t] {
-        #if os(Linux)
-        return ProcFS.ownPIDs().filter { pid in
-            ProcFS.executablePath(of: pid).map(mayBeClaude(executable:)) ?? false
+        ownPIDs(whoseExecutable: mayBeClaude(executable:))
+    }
+
+    /// The processes of this user whose executable path `accept` takes.
+    private static func ownPIDs(whoseExecutable accept: (String) -> Bool) -> [pid_t] {
+        ownProcesses().compactMap { process in
+            process.path.map(accept) == true ? process.pid : nil
         }
+    }
+
+    /// The processes of this user, each with its executable's path. The path is nil when the
+    /// file is gone: an update that removes the old version leaves its processes running.
+    static func ownProcesses() -> [(pid: pid_t, path: String?)] {
+        #if os(Linux)
+        return ProcFS.ownPIDs().map { ($0, ProcFS.executablePath(of: $0)) }
         #else
         let count = proc_listallpids(nil, 0)
         guard count > 0 else { return [] }
@@ -98,17 +112,24 @@ enum ClaudeProcess {
         let filled = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
         guard filled > 0 else { return [] }
         let me = getuid()
-        var path = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
-        return pids.prefix(Int(filled)).filter { pid in
-            guard pid > 0 else { return false }
+        return pids.prefix(Int(filled)).compactMap { pid in
+            guard pid > 0 else { return nil }
             var info = proc_bsdshortinfo()
             let size = Int32(MemoryLayout<proc_bsdshortinfo>.size)
             guard proc_pidinfo(pid, PROC_PIDT_SHORTBSDINFO, 0, &info, size) == size,
-                  info.pbsi_uid == me,
-                  proc_pidpath(pid, &path, UInt32(path.count)) > 0
-            else { return false }
-            return mayBeClaude(executable: String(cString: path))
+                  info.pbsi_uid == me
+            else { return nil }
+            return (pid, executablePath(of: pid))
         }
+        #endif
+    }
+
+    static func executablePath(of pid: pid_t) -> String? {
+        #if os(Linux)
+        return ProcFS.executablePath(of: pid)
+        #else
+        var path = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+        return proc_pidpath(pid, &path, UInt32(path.count)) > 0 ? String(cString: path) : nil
         #endif
     }
 
@@ -116,6 +137,7 @@ enum ClaudeProcess {
     static func mayBeClaude(executable: String) -> Bool {
         let name = (executable as NSString).lastPathComponent
         return name == "claude" || name == "node" || executable.contains("/claude/versions/")
+            || executable.contains("/node_modules/@anthropic-ai/claude-code")
     }
 
     /// The command line and environment of a process of this user (`KERN_PROCARGS2`).
@@ -123,6 +145,20 @@ enum ClaudeProcess {
         #if os(Linux)
         return ProcFS.arguments(of: pid)
         #else
+        return processArguments(of: pid).flatMap(parseProcArgs)
+        #endif
+    }
+
+    #if !os(Linux)
+    /// The same, with the path the process was launched by. The kernel keeps it when the
+    /// executable is gone and has no path of its own any more.
+    static func launch(of pid: pid_t) -> (path: String, argv: [String], env: [String])? {
+        guard let buffer = processArguments(of: pid), let parsed = parseProcArgs(buffer) else { return nil }
+        let path = buffer.dropFirst(4).prefix { $0 != 0 }
+        return (String(decoding: path, as: UTF8.self), parsed.argv, parsed.env)
+    }
+
+    private static func processArguments(of pid: pid_t) -> [UInt8]? {
         var argmax: Int32 = 0
         var size = MemoryLayout<Int32>.size
         var mibMax: [Int32] = [CTL_KERN, KERN_ARGMAX]
@@ -141,10 +177,9 @@ enum ClaudeProcess {
                 initialized = 0
             }
         }
-        guard !failed else { return nil }
-        return parseProcArgs(buffer)
-        #endif
+        return failed ? nil : buffer
     }
+    #endif
 
     /// Pure: split a `KERN_PROCARGS2` buffer — `argc` (32 bit), the executable path, NUL padding,
     /// then `argc` arguments and the environment, each NUL-terminated.

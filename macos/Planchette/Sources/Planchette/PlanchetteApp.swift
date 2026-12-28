@@ -471,6 +471,7 @@ struct ContentView: View {
     @Environment(\.openWindow) private var openWindow
     @AppStorage("sidebarMinified") private var sidebarMinified = false
     @AppStorage("inboxShown") private var inboxShown = false
+    @State private var agentUpdatesShown = false
     let windowID: UUID
 
     /// How wide the two side panels may get. The lower bound is what a project
@@ -596,6 +597,13 @@ struct ContentView: View {
         if appState.reviewsEnabled {
             ToolbarItem(placement: .primaryAction) {
                 ReviewsToolbarButton(shown: $inboxShown)
+            }
+        }
+        // Only while an agent can be restarted on a newer version — and while its list is open,
+        // which would otherwise vanish with the button when the last one is done.
+        if appState.agentUpdateCount > 0 || agentUpdatesShown {
+            ToolbarItem(placement: .primaryAction) {
+                AgentUpdateToolbarButton(shown: $agentUpdatesShown)
             }
         }
         ToolbarItem(placement: .primaryAction) {

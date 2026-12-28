@@ -15,6 +15,8 @@ one JSON request per connection, one JSON response back.
     planchette review list --include-team
     planchette todo add --text "ship it" --lane running
     planchette todo update --id <uuid> --lane done
+    planchette agent updates --check
+    planchette agent restart
 
 Only works inside a Planchette terminal: the socket path and the calling
 terminal's own id arrive as env vars ($PLANCHETTE_SOCKET, $PLANCHETTE_SESSION).
@@ -42,6 +44,8 @@ COMMANDS = {
     "review": ["list"],
     # The to-do board: read it, and keep it in step with another tracker.
     "todo": ["list", "add", "update", "remove"],
+    # Agents on an older version than the one installed: list them, restart them all.
+    "agent": ["updates", "restart"],
 }
 
 
@@ -181,7 +185,7 @@ def main(argv):
     parser = argparse.ArgumentParser(prog="planchette", add_help=True)
     parser.add_argument("group", choices=sorted(COMMANDS), nargs="?")
     parser.add_argument("action", nargs="?")
-    parser.add_argument("--id", help="target terminal (default: the calling one)")
+    parser.add_argument("--id", help="target terminal (default: the calling one; agent restart: all)")
     parser.add_argument("--project-id", help="project for session new")
     parser.add_argument("--cwd", help="working directory for session new")
     parser.add_argument("--text", help="text to send for session prompt")
@@ -189,7 +193,8 @@ def main(argv):
         "--no-submit", action="store_true", help="type the text without pressing Enter")
     parser.add_argument(
         "--force", action="store_true",
-        help="prompt even while a turn is running (interrupts it)")
+        help="prompt even while a turn is running (interrupts it); "
+             "agent restart --id: although its prompt holds text")
     parser.add_argument("--lines", type=int, help="lines to return for session read")
     parser.add_argument(
         "--scrollback", action="store_true", help="read history, not just the viewport")
@@ -220,6 +225,11 @@ def main(argv):
         "--lane", help="todo: queued, running, waiting or done (list: only that lane)")
     parser.add_argument("--note", help="todo add/update: the card's note (empty clears it)")
     parser.add_argument("--link", help="todo add/update: an http(s) link (empty clears it)")
+    parser.add_argument(
+        "--check", action="store_true", help="agent updates: start a fresh check now")
+    parser.add_argument(
+        "--cancel", action="store_true",
+        help="agent restart: take back the restarts that still wait")
     args = parser.parse_args(argv)
 
     if not args.group or not args.action:
@@ -277,6 +287,10 @@ def main(argv):
         payload["note"] = args.note
     if args.link is not None:
         payload["link"] = args.link
+    if args.check:
+        payload["check"] = True
+    if args.cancel:
+        payload["cancel"] = True
 
     # A wait blocks in the app, so the socket timeout must outlive it.
     wait_ms = args.timeout_ms or (120000 if args.action == "wait" else 10000)

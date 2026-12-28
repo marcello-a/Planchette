@@ -118,6 +118,7 @@ enum Help {
             Entry(.fontReset, nil, shortcut: "⌘0", where: .helpWhereContextMenu),
             Entry(.durableSection, .durableHelp, where: .helpWhereSettingsTerminals),
             Entry(.claudeSleepTitle, .claudeSleepHelp, where: .helpWhereSettingsTerminals),
+            Entry(.agentUpdateTitle, .agentUpdateHelp, where: .helpWhereToolbar),
             Entry(.installTmuxOpen, .installTmuxOpenHelp, where: .helpWhereSettingsTerminals),
             Entry(.importMenu, .importMenuHelp, where: .helpWhereMenuBar),
             Entry(.helpTerminalRowTitle, .helpTerminalRowDetail, where: .helpWhereSidebar),

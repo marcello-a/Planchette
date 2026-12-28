@@ -288,7 +288,7 @@ final class AppState: ObservableObject {
     /// and — with `submit` — a Return after it. The keyboard goes to the terminal: the line is in
     /// its prompt, and the next thing you do is edit it or press Return.
     func loadPrompt(_ text: String, into id: UUID, submit: Bool, onLoaded: (() -> Void)? = nil) {
-        guard !text.isEmpty, let session = sessions[id] else { return }
+        guard !text.isEmpty, let session = sessions[id], !isRestarting(id) else { return }
         Telemetry.count(submit ? .notepadPromptSent : .notepadPromptDrafted)
         Task { @MainActor in
             guard let view = ControlAPI.liveView(for: session, state: self) else { return }
@@ -482,6 +482,7 @@ final class AppState: ObservableObject {
     /// more than five minutes.
     private func attentionHousekeeping() {
         sleepIdleClaude()
+        checkAgentUpdates()
         checkSnoozeExpiry()
         expireDoneChecks()
         refreshDockBadge()
@@ -2080,6 +2081,8 @@ final class AppState: ObservableObject {
         finds[id] = nil
         findTasks[id]?.cancel()
         findTasks[id] = nil
+        agentRestarts[id] = nil
+        finishedRestarts[id] = nil
         markAgent(id, live: false)
         openQuestions[id] = nil
         lastOnScreenAt[id] = nil
@@ -2728,7 +2731,7 @@ final class AppState: ObservableObject {
     func wakeClaude(_ id: UUID, byUser: Bool = true) {
         lastOnScreenAt[id] = Date()
         guard let session = sessions[id], let claudeID = session.sleepingClaudeID,
-              !fallingAsleep.contains(id),
+              !fallingAsleep.contains(id), !isRestarting(id),
               !liveAgentIDs.contains(id), session.state != .running, session.state != .waiting,
               let view = ControlAPI.liveView(for: session, state: self),
               let line = RestoreCommand.input(
@@ -2740,6 +2743,289 @@ final class AppState: ObservableObject {
         let text = line.trimmingCharacters(in: .newlines)
         Task { await ControlAPI.deliverPrompt(text, submit: true, to: view, session: id) }
     }
+
+    // MARK: Agent updates (the rules are in AgentUpdate.swift)
+
+    /// Terminals whose agent runs an older version than the one installed now, from the last
+    /// check (`checkAgentUpdates`). Not persisted: the next check finds them again.
+    @Published private(set) var outdatedAgents: [UUID: OutdatedAgent] = [:]
+    /// Asked to restart, and not signalled yet: each goes as soon as it is idle.
+    @Published private(set) var pendingRestarts: Set<UUID> = []
+    /// The pending ones held back by text in Claude's prompt.
+    @Published private(set) var restartsHeldByPrompt: Set<UUID> = []
+    /// Restarts under way, by terminal (`driveRestarts`).
+    private var agentRestarts: [UUID: AgentRestart] = [:] {
+        didSet {
+            let ids = Set(agentRestarts.keys)
+            if restartingAgents != ids { restartingAgents = ids }
+        }
+    }
+    /// Which terminals those are. Published apart: a record changes on every look.
+    @Published private(set) var restartingAgents: Set<UUID> = []
+    /// Pending ones that go in spite of the text in the prompt ("Restart anyway").
+    private var restartsIgnoringPrompt: Set<UUID> = []
+    /// When a pending terminal is looked at next, after a look that found it not ready.
+    private var nextRestartLook: [UUID: Date] = [:]
+    private var restartDriver: Task<Void, Never>?
+    /// What each restarted terminal was offered for, and when it was done: an older sweep that
+    /// lands later is stale, and a restart that came back on the same version (the launcher
+    /// starts another install) is not offered again and again.
+    private var finishedRestarts: [UUID: (outdated: OutdatedAgent, at: Date)] = [:]
+    /// One process sweep at a time (AGENTS.md: an off-main poll is single-flight).
+    private var updateFlight = SingleFlight()
+    private var lastUpdateCheck = Date.distantPast
+    /// When the last sweep landed (`agent.updates`); nil before the first.
+    private(set) var agentUpdatesCheckedAt: Date?
+    /// A sweep is under way.
+    var isCheckingAgentUpdates: Bool { updateFlight.isRunning }
+    /// How often the housekeeping tick reads the agents: an update is rare.
+    static let agentUpdateInterval: TimeInterval = 180
+    /// Restarts at a time: each one loads a conversation and starts its MCP servers.
+    static let maxRestarts = 4
+    /// How long a terminal must be idle: right after a turn, a queued prompt or a Stop hook may
+    /// start the next one, and the transcript is still being written.
+    static let restartIdleTime: TimeInterval = 5
+
+    private func hasAgent(_ id: UUID) -> Bool {
+        liveAgentIDs.contains(id) || agentsSurvivingRestore.contains(id)
+    }
+
+    /// Read every terminal's agent and record which are out of date. Off the main thread;
+    /// `force` skips the interval (the toolbar's popover asks when it opens).
+    func checkAgentUpdates(force: Bool = false, now: Date = Date()) {
+        #if !os(Linux)
+        guard force || now.timeIntervalSince(lastUpdateCheck) >= Self.agentUpdateInterval else { return }
+        guard updateFlight.begin() else { return }
+        lastUpdateCheck = now
+        let terminals = sessions.filter { id, session in
+            session.agentKind != .none && hasAgent(id) && agentRestarts[id] == nil && !fallingAsleep.contains(id)
+        }.mapValues { AgentProcess.Terminal(kind: $0.agentKind, durable: $0.durable) }
+        Task.detached {
+            var found: [UUID: OutdatedAgent] = [:]
+            for (id, agent) in AgentProcess.sweep(terminals) {
+                found[id] = terminals[id].flatMap { AgentProcess.check(agent, kind: $0.kind) }
+            }
+            let result = found
+            await MainActor.run { [weak self] in self?.applyAgentCheck(result, startedAt: now) }
+        }
+        #endif
+    }
+
+    /// Keeps what is still true now: an agent that ended meanwhile is not offered.
+    private func applyAgentCheck(_ found: [UUID: OutdatedAgent], startedAt: Date) {
+        var next = found.filter { id, outdated in
+            guard sessions[id] != nil, agentRestarts[id] == nil, hasAgent(id) else { return false }
+            guard let last = finishedRestarts[id] else { return true }
+            return last.at < startedAt && (outdated.running == nil || outdated != last.outdated)
+        }
+        for id in agentRestarts.keys { next[id] = outdatedAgents[id] }
+        if outdatedAgents != next { outdatedAgents = next }
+        for id in pendingRestarts where next[id] == nil { dropPendingRestart(id) }
+        agentUpdatesCheckedAt = Date()
+        if updateFlight.end() { checkAgentUpdates(force: true) }
+    }
+
+    /// The out-of-date terminals, each with what a restart can do for it now, by name.
+    var agentUpdateEntries: [AgentUpdateEntry] {
+        outdatedAgents.compactMap { id, outdated in
+            sessions[id].map { session in
+                let stage: AgentUpdateEntry.Stage = agentRestarts[id] != nil ? .restarting
+                    : !pendingRestarts.contains(id) ? .offered
+                    : restartsHeldByPrompt.contains(id) ? .waitingForPrompt : .waiting
+                return AgentUpdateEntry(id: id, name: tabName(for: session), outdated: outdated,
+                                        readiness: restartReadiness(session), stage: stage)
+            }
+        }
+        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// What the toolbar's button announces: the terminals a restart can do something for. A
+    /// snoozed or parked one is in the list, but announces nothing (`isMuted`).
+    var agentUpdateCount: Int {
+        outdatedAgents.keys.filter { id in
+            guard let session = sessions[id], agentRestarts[id] == nil else { return false }
+            return !isMuted(session) && restartReadiness(session) != .byHand
+        }.count
+    }
+
+    /// Whether a terminal's agent can be restarted now (`AgentUpdateRules.readiness`). What its
+    /// prompt holds is read at the restart only: this one runs on every redraw of the popover.
+    private func restartReadiness(_ session: TerminalSession) -> AgentUpdateEntry.Readiness {
+        AgentUpdateRules.readiness(
+            kind: session.agentKind, resumeID: session.claudeSessionID,
+            hasTranscript: session.transcriptPath.map(FileManager.default.fileExists(atPath:)) ?? false,
+            keepsOptions: outdatedAgents[session.id]?.keepsOptions ?? true,
+            state: session.state, hasBackgroundWork: !(backgroundTasks[session.id] ?? []).isEmpty)
+    }
+
+    /// Restart the out-of-date terminals that can resume their conversation — all, or `only`
+    /// one: now, or as soon as each is idle. Returns those newly asked, by which of the two.
+    @discardableResult
+    func restartOutdatedAgents(only: UUID? = nil, ignoringPrompt: Bool = false) -> (now: [UUID], later: [UUID]) {
+        var outcome: (now: [UUID], later: [UUID]) = ([], [])
+        for id in only.map({ [$0] }) ?? Array(outdatedAgents.keys) {
+            guard outdatedAgents[id] != nil, agentRestarts[id] == nil, let session = sessions[id] else { continue }
+            let readiness = restartReadiness(session)
+            guard readiness != .byHand else { continue }
+            if ignoringPrompt {
+                restartsIgnoringPrompt.insert(id)
+                nextRestartLook[id] = nil
+            }
+            guard pendingRestarts.insert(id).inserted else { continue }
+            if readiness == .now { outcome.now.append(id) } else { outcome.later.append(id) }
+        }
+        if !(outcome.now + outcome.later).isEmpty { Telemetry.count(.agentsRestartedForUpdate) }
+        startRestartDriver()
+        return outcome
+    }
+
+    /// Take back a restart that has not begun. Returns the terminals it held for.
+    @discardableResult
+    func cancelPendingRestarts(only: UUID? = nil) -> [UUID] {
+        let cancelled = pendingRestarts.filter { only == nil || $0 == only }
+        cancelled.forEach(dropPendingRestart)
+        return Array(cancelled)
+    }
+
+    private func dropPendingRestart(_ id: UUID) {
+        if pendingRestarts.contains(id) { pendingRestarts.remove(id) }
+        if restartsHeldByPrompt.contains(id) { restartsHeldByPrompt.remove(id) }
+        restartsIgnoringPrompt.remove(id)
+        nextRestartLook[id] = nil
+    }
+
+    /// Between the signal and the new agent's start, the terminal belongs to the restart:
+    /// whatever is typed or sent there would run in the shell as a command.
+    func isRestarting(_ id: UUID) -> Bool { agentRestarts[id] != nil }
+
+    /// One loop for all restarts, while there are any.
+    private func startRestartDriver() {
+        guard restartDriver == nil, !pendingRestarts.isEmpty else { return }
+        restartDriver = Task { @MainActor [weak self] in
+            while let self, !(self.pendingRestarts.isEmpty && self.agentRestarts.isEmpty) {
+                await self.driveRestarts()
+                try? await Task.sleep(for: .milliseconds(self.agentRestarts.isEmpty ? 1500 : 300))
+            }
+            self?.restartDriver = nil
+        }
+    }
+
+    /// What one look off the main thread found.
+    private struct RestartLook: Sendable {
+        var agents: [UUID: RunningAgent] = [:]
+        /// The screens of durable terminals, with their colours.
+        var screens: [UUID: String] = [:]
+        var alive: Set<UUID> = []
+        var atPrompt: Set<UUID> = []
+    }
+
+    private func driveRestarts() async {
+        let now = Date()
+        let due = agentRestarts.count >= Self.maxRestarts ? [] : pendingRestarts.filter { id in
+            guard let session = sessions[id], (nextRestartLook[id] ?? .distantPast) <= now else { return false }
+            return isIdleForRestart(session, now: now)
+        }
+        guard !due.isEmpty || !agentRestarts.isEmpty else { return }
+        let underWay = agentRestarts
+        let terminals = sessions.filter { due.contains($0.key) || underWay[$0.key] != nil }
+            .mapValues { AgentProcess.Terminal(kind: $0.agentKind, durable: $0.durable) }
+        let look = await Task.detached {
+            var look = RestartLook()
+            look.agents = AgentProcess.sweep(terminals)
+            for id in due where terminals[id]?.durable == true && terminals[id]?.kind == .claude {
+                look.screens[id] = Durable.screenWithColours(of: id)
+            }
+            for (id, restart) in underWay {
+                if AgentProcess.isAlive(restart.agent) { look.alive.insert(id) }
+                if AgentProcess.isAtPrompt(shell: restart.agent.shell) { look.atPrompt.insert(id) }
+            }
+            return look
+        }.value
+        for id in underWay.keys { advanceRestart(id, look: look) }
+        for id in due where agentRestarts.count < Self.maxRestarts { beginRestart(id, look: look) }
+    }
+
+    private func isIdleForRestart(_ session: TerminalSession, now: Date) -> Bool {
+        restartReadiness(session) == .now && now.timeIntervalSince(session.stateSince) >= Self.restartIdleTime
+    }
+
+    /// End one agent. Every rule is read again here, in the same turn of the main thread as the
+    /// signal: the look took time, and you may have come back meanwhile.
+    private func beginRestart(_ id: UUID, look: RestartLook) {
+        guard pendingRestarts.contains(id), agentRestarts[id] == nil, !fallingAsleep.contains(id),
+              let session = sessions[id], hasAgent(id), isIdleForRestart(session, now: Date()) else { return }
+        nextRestartLook[id] = Date().addingTimeInterval(5)
+        // No agent found, or no terminal to type into: nothing is ended that cannot come back.
+        guard let agent = look.agents[id], !agent.runsCommands,
+              let resumeID = session.claudeSessionID,
+              let line = AgentUpdateRules.resumeLine(kind: session.agentKind, id: resumeID, agent: agent),
+              let view = ControlAPI.liveView(for: session, state: self) else { return }
+        if session.agentKind == .claude {
+            let box = AgentUpdateRules.promptBox(in: look.screens[id] ?? view.readViewport() ?? "")
+            let held = box == .draft && !restartsIgnoringPrompt.contains(id)
+            if held != restartsHeldByPrompt.contains(id) {
+                if held { restartsHeldByPrompt.insert(id) } else { restartsHeldByPrompt.remove(id) }
+            }
+            guard box == .empty || (box == .draft && !held) else { return }
+        }
+        dropPendingRestart(id)
+        // Marked before the signal, like a sleep: the hooks of the ending agent must not make the
+        // terminal live again, and its exit (143) is not an error. Claude is asleep on the way:
+        // should Planchette quit now, opening the terminal resumes the conversation.
+        agentRestarts[id] = AgentRestart(
+            kind: session.agentKind, resumeID: resumeID, line: line, agent: agent, signalledAt: Date())
+        if session.agentKind == .claude { update(id) { $0.sleepingClaudeID = resumeID } }
+        markAgent(id, live: false)
+        Log.info("agent-update: restarting the \(session.agentKind.rawValue) of \(id)")
+        kill(agent.pid, SIGTERM)
+    }
+
+    /// One restart, one step on (`AgentRestart.step`).
+    private func advanceRestart(_ id: UUID, look: RestartLook) {
+        guard var restart = agentRestarts[id], let session = sessions[id] else { return }
+        let step = restart.step(
+            alive: look.alive.contains(id), shellAtPrompt: look.atPrompt.contains(id), next: look.agents[id],
+            hookSeen: liveAgentIDs.contains(id), now: Date())
+        switch step {
+        case .wait:
+            agentRestarts[id] = restart
+        case .signalNext:
+            guard let next = look.agents[id] else { return }
+            restart.agent = next
+            restart.signals += 1
+            restart.endedAt = nil
+            agentRestarts[id] = restart
+            kill(next.pid, SIGTERM)
+        case .type:
+            guard let view = ControlAPI.liveView(for: session, state: self) else { return }
+            restart.typedAt = Date()
+            agentRestarts[id] = restart
+            Task { await ControlAPI.deliverPrompt(restart.line, submit: true, to: view, session: id) }
+        case .done:
+            endRestart(id)
+            if let outdated = outdatedAgents.removeValue(forKey: id) { finishedRestarts[id] = (outdated, Date()) }
+            markAgent(id, live: true)
+        case .didNotEnd:
+            endRestart(id)
+            if session.sleepingClaudeID != nil { update(id) { $0.sleepingClaudeID = nil } }
+            markAgent(id, live: true)
+            Log.error("agent-update.did_not_end", "agent-update: the agent of \(id) did not end; left running")
+        case .noPrompt:
+            // Something else runs there now: nothing is typed into it, now or when you open the
+            // terminal. The conversation keeps its id.
+            endRestart(id)
+            if session.sleepingClaudeID != nil { update(id) { $0.sleepingClaudeID = nil } }
+            outdatedAgents[id] = nil
+            Log.error("agent-update.no_prompt", "agent-update: \(id) is not at a shell prompt; not resumed")
+        case .didNotStart:
+            // Claude stays asleep: opening the terminal resumes it.
+            endRestart(id)
+            outdatedAgents[id] = nil
+            Log.error("agent-update.did_not_start", "agent-update: the agent of \(id) did not come back")
+        }
+    }
+
+    private func endRestart(_ id: UUID) { agentRestarts[id] = nil }
 
     /// Jump to what a card points at: its terminal, or else its project.
     func open(todo: TodoItem) {
@@ -3392,7 +3678,8 @@ final class AppState: ObservableObject {
         // The shell is at its prompt: whatever ran in front, a surviving agent included, is over.
         if agentsSurvivingRestore.contains(id) { agentsSurvivingRestore.remove(id) }
         // A Claude that Planchette put to sleep ends on a signal (exit 143): that is not an error.
-        let asleep = session.sleepingClaudeID != nil
+        // Nor is an agent ended for a restart on its new version (`beginRestart`).
+        let asleep = session.sleepingClaudeID != nil || isRestarting(id)
         runningByProgram.remove(id)
         lastCommandFinish[id] = Date()
         setState(id, asleep ? .free : AttentionState.afterCommandFinish(exitCode: exitCode))
@@ -3498,11 +3785,18 @@ final class AppState: ObservableObject {
         // The next Claude of an old restore chain, started as the first one ends: it is being
         // ended too (`finishSleeping`), and its hooks must not wake the terminal.
         if live, fallingAsleep.contains(id) { return }
+        // The same while an agent is being ended for a restart, until its resume line is typed.
+        if live, let restart = agentRestarts[id], restart.typedAt == nil { return }
         if live, !liveAgentIDs.contains(id) { liveAgentIDs.insert(id) }
         // An agent at work here again — resumed by us or started by hand — is awake.
         if live, sessions[id]?.sleepingClaudeID != nil { update(id) { $0.sleepingClaudeID = nil } }
         if !live, liveAgentIDs.contains(id) { liveAgentIDs.remove(id) }
         if agentsSurvivingRestore.contains(id) { agentsSurvivingRestore.remove(id) }
+        // An agent that ended is not out of date any more — unless we ended it to restart it.
+        if !live, !isRestarting(id) {
+            if outdatedAgents[id] != nil { outdatedAgents[id] = nil }
+            dropPendingRestart(id)
+        }
     }
 
     /// A tab whose terminal is a plain shell — free, and no agent in it — shows `>_` rather
@@ -3608,7 +3902,9 @@ final class AppState: ObservableObject {
         // at once) on anything else — a finished turn is when it changed.
         // Put to sleep by Planchette (`sleepIdleClaude`): the conversation is resumed on the
         // wake, so it keeps its title and its task — the terminal keeps its name meanwhile.
-        let asleep = fallingAsleep.contains(sessionID) || sessions[sessionID]?.sleepingClaudeID != nil
+        // So does an agent that is restarted on its new version.
+        let asleep = fallingAsleep.contains(sessionID) || isRestarting(sessionID)
+            || sessions[sessionID]?.sleepingClaudeID != nil
         if hookEvent == "SessionEnd" {
             endedAgentIDs.insert(sessionID)
             // Guarded: a write to a `@Published` dictionary publishes even when the key

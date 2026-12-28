@@ -37,6 +37,8 @@ enum ControlAPI {
         case todoAdd = "todo.add"
         case todoUpdate = "todo.update"
         case todoRemove = "todo.remove"
+        case agentUpdates = "agent.updates"
+        case agentRestart = "agent.restart"
     }
 
     /// A parsed request: the command plus its raw arguments.
@@ -164,6 +166,31 @@ enum ControlAPI {
         if let id = item.groupID { dict["project_id"] = id.uuidString }
         if let id = item.sessionID { dict["session"] = id.uuidString }
         if let done = item.doneAt { dict["done_at"] = iso.string(from: done) }
+        return dict
+    }
+
+    struct ArgumentError: Error { let message: String }
+
+    /// Pure: which terminal `agent.restart` names; nil means all. Never the caller, and an id
+    /// that cannot be read must not become "all". `force` drops text in a prompt: one at a time.
+    static func restartTarget(_ arguments: [String: Any]) -> Result<UUID?, ArgumentError> {
+        guard let raw = arguments["id"] else {
+            return arguments["force"] as? Bool == true ? .failure(ArgumentError(message: "force needs an id")) : .success(nil)
+        }
+        guard let id = (raw as? String).flatMap(UUID.init(uuidString:)) else {
+            return .failure(ArgumentError(message: "no such session"))
+        }
+        return .success(id)
+    }
+
+    /// One out-of-date terminal of `agent.updates`. Pure, unit-tested.
+    static func describeAgentUpdate(_ entry: AgentUpdateEntry) -> [String: Any] {
+        var dict: [String: Any] = [
+            "id": entry.id.uuidString, "name": entry.name, "agent": entry.outdated.kind.rawValue,
+            "readiness": entry.readiness.rawValue, "stage": entry.stage.rawValue,
+        ]
+        if let running = entry.outdated.running { dict["running"] = running }
+        if let installed = entry.outdated.installed { dict["installed"] = installed }
         return dict
     }
 
@@ -393,6 +420,41 @@ enum ControlAPI {
             state.updateTodos { $0.remove(id) }
             return encode(ok: true, result: ["removed": id.uuidString])
 
+        case .agentUpdates:
+            // The toolbar's list as data. `check` starts a fresh sweep: it runs off the main
+            // thread, so this answers with the list as it was, until `checking` is false.
+            if request.bool("check") == true { state.checkAgentUpdates(force: true) }
+            return encode(ok: true, result: [
+                "outdated": state.agentUpdateEntries.map(describeAgentUpdate),
+                "checked_at": state.agentUpdatesCheckedAt.map { iso.string(from: $0) } ?? NSNull(),
+                "checking": state.isCheckingAgentUpdates,
+            ])
+
+        case .agentRestart:
+            // The toolbar's "Restart all", or one terminal.
+            let only: UUID?
+            switch restartTarget(request.arguments) {
+            case .success(let id): only = id
+            case .failure(let error): return encode(ok: false, error: error.message)
+            }
+            if let only, state.sessions[only] == nil { return encode(ok: false, error: "no such session") }
+            if request.bool("cancel") == true {
+                return encode(ok: true, result: ["cancelled": state.cancelPendingRestarts(only: only).map(\.uuidString)])
+            }
+            if let only {
+                guard let entry = state.agentUpdateEntries.first(where: { $0.id == only }) else {
+                    return encode(ok: false, error: "this terminal's agent is not out of date (agent.updates)")
+                }
+                guard entry.readiness != .byHand else {
+                    return encode(ok: false, error: "restart this one by hand: its conversation or its options could be lost")
+                }
+            }
+            let outcome = state.restartOutdatedAgents(only: only, ignoringPrompt: request.bool("force") == true)
+            return encode(ok: true, result: [
+                "restarting": outcome.now.map(\.uuidString),
+                "when_idle": outcome.later.map(\.uuidString),
+            ])
+
         case .sessionGet:
             guard let session = resolve(request, state: state) else {
                 return encode(ok: false, error: "no such session")
@@ -484,6 +546,10 @@ enum ControlAPI {
                 return encode(
                     ok: false,
                     error: "session is running; wait for it or pass force")
+            }
+            // Its agent is being restarted: the text would land in the shell, too.
+            if state.isRestarting(session.id) {
+                return encode(ok: false, error: "session's agent is restarting on a new version — send again once it runs")
             }
             // Its Claude sleeps (`ClaudeSleep`): the text would land in the shell and run as a
             // command. Wake it, and let the caller send again once Claude is back.

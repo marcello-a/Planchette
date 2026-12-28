@@ -243,6 +243,7 @@ enum LKey: String, CaseIterable {
 
     // Notifications panel (right sidebar)
     case notificationsPanel, notificationsPanelHelp, onlyActive, onlyActiveHelp, includeRunning, includeRunningHelp
+    case agentUpdateTitle, agentUpdateButtonHelp, agentUpdateHelp, agentUpdateRestartAll, agentUpdateWaits, agentUpdateByHand, agentUpdateNothing, agentUpdateRestarting, agentUpdatePromptHeld, agentUpdateAnyway, agentUpdateAnywayHelp, agentUpdateCancel
     case onlyUnread, onlyUnreadHelp, markAllRead, unreadCountHelp, markRead, markUnread
 
     // Empty states
@@ -407,6 +408,18 @@ enum L10n {
 
     // MARK: English (base)
     private static let en: [LKey: String] = [
+        .agentUpdateTitle: "Agent updates installed",
+        .agentUpdateButtonHelp: "An agent update is installed, but terminals still run the old version. Click to restart them in the same conversation.",
+        .agentUpdateHelp: "Claude Code, Gemini CLI and other agents update themselves, but a running session stays on the old version. A restart ends each agent and starts it again in the same conversation, on the new version. A terminal that works, asks or runs something in the background restarts as soon as it is idle. A half-written prompt in Claude Code holds its restart back; in other agents it is lost.",
+        .agentUpdateRestartAll: "Restart %d terminal(s)",
+        .agentUpdateWaits: "Restarts when idle",
+        .agentUpdateByHand: "Restart by hand",
+        .agentUpdateNothing: "Every agent runs the version installed.",
+        .agentUpdateRestarting: "Restarting…",
+        .agentUpdatePromptHeld: "Text in the prompt",
+        .agentUpdateAnyway: "Restart anyway",
+        .agentUpdateAnywayHelp: "Restarts now. The text in the prompt is lost.",
+        .agentUpdateCancel: "Do not restart",
         .langSystem: "System", .settingsTitle: "Settings", .language: "Language",
         .appearance: "Appearance", .aiSection: "AI",
         .appearanceLight: "Light", .appearanceDark: "Dark", .appearanceHelp: "Light, dark, or follow the system", .settingsHelp: "Open settings (⌘,)",
@@ -944,6 +957,18 @@ enum L10n {
 
     // MARK: German
     private static let de: [LKey: String] = [
+        .agentUpdateTitle: "Agent-Updates installiert",
+        .agentUpdateButtonHelp: "Ein Agent-Update ist installiert, aber Terminals laufen noch mit der alten Version. Klicke, um sie in derselben Unterhaltung neu zu starten.",
+        .agentUpdateHelp: "Claude Code, Gemini CLI und andere Agents aktualisieren sich selbst, aber eine laufende Sitzung bleibt auf der alten Version. Ein Neustart beendet jeden Agent und startet ihn in derselben Unterhaltung neu, auf der neuen Version. Ein Terminal, das arbeitet, fragt oder im Hintergrund etwas laufen lässt, startet neu, sobald es untätig ist. Ein halb geschriebener Prompt in Claude Code hält den Neustart zurück; in anderen Agents geht er verloren.",
+        .agentUpdateRestartAll: "%d Terminal(s) neu starten",
+        .agentUpdateWaits: "Startet neu, wenn untätig",
+        .agentUpdateByHand: "Von Hand neu starten",
+        .agentUpdateNothing: "Jeder Agent läuft mit der installierten Version.",
+        .agentUpdateRestarting: "Startet neu …",
+        .agentUpdatePromptHeld: "Text im Prompt",
+        .agentUpdateAnyway: "Trotzdem neu starten",
+        .agentUpdateAnywayHelp: "Startet jetzt neu. Der Text im Prompt geht verloren.",
+        .agentUpdateCancel: "Nicht neu starten",
         .langSystem: "System", .settingsTitle: "Einstellungen", .language: "Sprache",
         .appearance: "Darstellung", .aiSection: "KI",
         .appearanceLight: "Hell", .appearanceDark: "Dunkel", .appearanceHelp: "Hell, dunkel oder dem System folgen", .settingsHelp: "Einstellungen öffnen (⌘,)",
@@ -1481,6 +1506,18 @@ enum L10n {
 
     // MARK: French
     private static let fr: [LKey: String] = [
+        .agentUpdateTitle: "Mises à jour d'agents installées",
+        .agentUpdateButtonHelp: "Une mise à jour d'agent est installée, mais des terminaux utilisent encore l'ancienne version. Cliquez pour les redémarrer dans la même conversation.",
+        .agentUpdateHelp: "Claude Code, Gemini CLI et d'autres agents se mettent à jour eux-mêmes, mais une session ouverte reste sur l'ancienne version. Un redémarrage arrête chaque agent et le relance dans la même conversation, sur la nouvelle version. Un terminal qui travaille, pose une question ou exécute quelque chose en arrière-plan redémarre dès qu'il est inactif. Dans Claude Code, un prompt commencé retient le redémarrage ; dans les autres agents, il est perdu.",
+        .agentUpdateRestartAll: "Redémarrer %d terminal(aux)",
+        .agentUpdateWaits: "Redémarre une fois inactif",
+        .agentUpdateByHand: "À redémarrer à la main",
+        .agentUpdateNothing: "Tous les agents utilisent la version installée.",
+        .agentUpdateRestarting: "Redémarrage…",
+        .agentUpdatePromptHeld: "Texte dans le prompt",
+        .agentUpdateAnyway: "Redémarrer quand même",
+        .agentUpdateAnywayHelp: "Redémarre maintenant. Le texte du prompt est perdu.",
+        .agentUpdateCancel: "Ne pas redémarrer",
         .langSystem: "Système", .settingsTitle: "Réglages", .language: "Langue",
         .appearance: "Apparence", .aiSection: "IA",
         .appearanceLight: "Clair", .appearanceDark: "Sombre", .appearanceHelp: "Clair, sombre ou suivre le système", .settingsHelp: "Ouvrir les réglages (⌘,)",
@@ -2018,6 +2055,18 @@ enum L10n {
 
     // MARK: Spanish
     private static let es: [LKey: String] = [
+        .agentUpdateTitle: "Actualizaciones de agentes instaladas",
+        .agentUpdateButtonHelp: "Hay una actualización de agente instalada, pero algunos terminales siguen con la versión antigua. Haz clic para reiniciarlos en la misma conversación.",
+        .agentUpdateHelp: "Claude Code, Gemini CLI y otros agentes se actualizan solos, pero una sesión abierta sigue con la versión antigua. Un reinicio termina cada agente y lo vuelve a abrir en la misma conversación, con la versión nueva. Un terminal que trabaja, pregunta o ejecuta algo en segundo plano se reinicia en cuanto queda inactivo. En Claude Code, un prompt a medio escribir retiene el reinicio; en los demás agentes se pierde.",
+        .agentUpdateRestartAll: "Reiniciar %d terminal(es)",
+        .agentUpdateWaits: "Se reinicia al quedar inactivo",
+        .agentUpdateByHand: "Reiniciar a mano",
+        .agentUpdateNothing: "Todos los agentes usan la versión instalada.",
+        .agentUpdateRestarting: "Reiniciando…",
+        .agentUpdatePromptHeld: "Texto en el prompt",
+        .agentUpdateAnyway: "Reiniciar igualmente",
+        .agentUpdateAnywayHelp: "Reinicia ahora. El texto del prompt se pierde.",
+        .agentUpdateCancel: "No reiniciar",
         .langSystem: "Sistema", .settingsTitle: "Ajustes", .language: "Idioma",
         .appearance: "Apariencia", .aiSection: "IA",
         .appearanceLight: "Claro", .appearanceDark: "Oscuro", .appearanceHelp: "Claro, oscuro o seguir el sistema", .settingsHelp: "Abrir ajustes (⌘,)",
@@ -2555,6 +2604,18 @@ enum L10n {
 
     // MARK: Italian
     private static let it: [LKey: String] = [
+        .agentUpdateTitle: "Aggiornamenti degli agenti installati",
+        .agentUpdateButtonHelp: "È installato un aggiornamento di un agente, ma alcuni terminali usano ancora la versione precedente. Fai clic per riavviarli nella stessa conversazione.",
+        .agentUpdateHelp: "Claude Code, Gemini CLI e altri agenti si aggiornano da soli, ma una sessione aperta resta sulla versione precedente. Un riavvio chiude ogni agente e lo riapre nella stessa conversazione, con la nuova versione. Un terminale che lavora, fa una domanda o esegue qualcosa in background si riavvia appena è inattivo. In Claude Code un prompt scritto a metà trattiene il riavvio; negli altri agenti va perso.",
+        .agentUpdateRestartAll: "Riavvia %d terminale/i",
+        .agentUpdateWaits: "Si riavvia quando è inattivo",
+        .agentUpdateByHand: "Da riavviare a mano",
+        .agentUpdateNothing: "Tutti gli agenti usano la versione installata.",
+        .agentUpdateRestarting: "Riavvio in corso…",
+        .agentUpdatePromptHeld: "Testo nel prompt",
+        .agentUpdateAnyway: "Riavvia comunque",
+        .agentUpdateAnywayHelp: "Riavvia ora. Il testo nel prompt va perso.",
+        .agentUpdateCancel: "Non riavviare",
         .langSystem: "Sistema", .settingsTitle: "Impostazioni", .language: "Lingua",
         .appearance: "Aspetto", .aiSection: "IA",
         .appearanceLight: "Chiaro", .appearanceDark: "Scuro", .appearanceHelp: "Chiaro, scuro o segui il sistema", .settingsHelp: "Apri impostazioni (⌘,)",
@@ -3092,6 +3153,18 @@ enum L10n {
 
     // MARK: Dutch
     private static let nl: [LKey: String] = [
+        .agentUpdateTitle: "Agent-updates geïnstalleerd",
+        .agentUpdateButtonHelp: "Er is een agent-update geïnstalleerd, maar terminals draaien nog de oude versie. Klik om ze in hetzelfde gesprek opnieuw te starten.",
+        .agentUpdateHelp: "Claude Code, Gemini CLI en andere agents werken zichzelf bij, maar een lopende sessie blijft op de oude versie. Een herstart beëindigt elke agent en start hem opnieuw in hetzelfde gesprek, op de nieuwe versie. Een terminal die werkt, iets vraagt of iets op de achtergrond draait, start opnieuw zodra hij inactief is. In Claude Code houdt een half geschreven prompt de herstart tegen; in andere agents gaat die verloren.",
+        .agentUpdateRestartAll: "%d terminal(s) opnieuw starten",
+        .agentUpdateWaits: "Start opnieuw als hij inactief is",
+        .agentUpdateByHand: "Met de hand herstarten",
+        .agentUpdateNothing: "Elke agent draait de geïnstalleerde versie.",
+        .agentUpdateRestarting: "Start opnieuw…",
+        .agentUpdatePromptHeld: "Tekst in de prompt",
+        .agentUpdateAnyway: "Toch opnieuw starten",
+        .agentUpdateAnywayHelp: "Start nu opnieuw. De tekst in de prompt gaat verloren.",
+        .agentUpdateCancel: "Niet opnieuw starten",
         .langSystem: "Systeem", .settingsTitle: "Instellingen", .language: "Taal",
         .appearance: "Weergave", .aiSection: "AI",
         .appearanceLight: "Licht", .appearanceDark: "Donker", .appearanceHelp: "Licht, donker of het systeem volgen", .settingsHelp: "Instellingen openen (⌘,)",
@@ -3629,6 +3702,18 @@ enum L10n {
 
     // MARK: Portuguese
     private static let pt: [LKey: String] = [
+        .agentUpdateTitle: "Atualizações de agentes instaladas",
+        .agentUpdateButtonHelp: "Há uma atualização de agente instalada, mas alguns terminais ainda usam a versão antiga. Clique para os reiniciar na mesma conversa.",
+        .agentUpdateHelp: "O Claude Code, o Gemini CLI e outros agentes atualizam-se sozinhos, mas uma sessão aberta fica na versão antiga. Um reinício termina cada agente e abre-o de novo na mesma conversa, na versão nova. Um terminal que trabalha, pergunta ou corre algo em segundo plano reinicia assim que fica inativo. No Claude Code, um prompt a meio impede o reinício; noutros agentes, perde-se.",
+        .agentUpdateRestartAll: "Reiniciar %d terminal(is)",
+        .agentUpdateWaits: "Reinicia quando inativo",
+        .agentUpdateByHand: "Reiniciar à mão",
+        .agentUpdateNothing: "Todos os agentes usam a versão instalada.",
+        .agentUpdateRestarting: "A reiniciar…",
+        .agentUpdatePromptHeld: "Texto no prompt",
+        .agentUpdateAnyway: "Reiniciar mesmo assim",
+        .agentUpdateAnywayHelp: "Reinicia agora. O texto no prompt perde-se.",
+        .agentUpdateCancel: "Não reiniciar",
         .langSystem: "Sistema", .settingsTitle: "Definições", .language: "Idioma",
         .appearance: "Aparência", .aiSection: "IA",
         .appearanceLight: "Claro", .appearanceDark: "Escuro", .appearanceHelp: "Claro, escuro ou seguir o sistema", .settingsHelp: "Abrir definições (⌘,)",

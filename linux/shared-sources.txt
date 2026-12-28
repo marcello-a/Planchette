@@ -5,6 +5,7 @@ AgentEnvironment.swift
 AgentHookInstall.swift
 AgentHooks.swift
 AgentTitle.swift
+AgentUpdate.swift
 AIAssist.swift
 BackgroundTasks.swift
 ClaudeResume.swift

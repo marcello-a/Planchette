@@ -124,6 +124,8 @@ The CLI prints the whole JSON response on stdout, pretty-printed and key-sorted.
 | `todo.add` | add a card |
 | `todo.update` | edit or move a card |
 | `todo.remove` | delete a card |
+| `agent.updates` | the terminals whose agent runs an older version than the one installed |
+| `agent.restart` | restart them in the same conversation, as the toolbar's "Restart all" does |
 
 ### session.list
 
@@ -344,6 +346,48 @@ the default in `skills/review-pr`, which the app installs when there is none. It
 the app share three files in `<state dir>/reviews/<owner>-<repo>-<number>/`:
 `findings.json` (the skill's findings), `decisions.json` (yours, written by the
 app on "Send review") and `sent.json` (the skill's receipt).
+
+### agent.updates, agent.restart
+
+The toolbar's update button as data. Planchette reads each terminal's agent process every three
+minutes: a native Claude Code runs a versioned file (`~/.local/share/claude/versions/2.1.323`),
+and a newer version behind `~/.local/bin/claude` means it is out of date; any other agent is out
+of date when the program file it runs was replaced after it started. Nothing is downloaded: the
+agents' own updaters install the new version. An agent that a script or another tmux started is
+not listed.
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `check` | bool | `agent.updates`: start a fresh check now. It runs off the main thread, so the answer is the list as it was; poll until `checking` is false |
+| `id` | UUID string | `agent.restart`: only this terminal. **Without it, all of them** — never the calling one |
+| `cancel` | bool | `agent.restart`: take back the restarts that still wait |
+| `force` | bool | `agent.restart` with an `id`: restart although Claude's prompt holds text, which is lost |
+
+```bash
+"$PLANCHETTE_CLI" agent updates --check
+"$PLANCHETTE_CLI" agent restart
+"$PLANCHETTE_CLI" agent restart --id "$ID" --force
+"$PLANCHETTE_CLI" agent restart --cancel
+```
+
+`agent.updates` returns `{"outdated": [...], "checked_at": "…" | null, "checking": bool}`,
+sorted by name. Each entry:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id`, `name` | string | the terminal and its tab name |
+| `agent` | string | the agent kind (`claude`, `gemini`, …) |
+| `running`, `installed` | string | the version that runs and the one installed now, where known (absent otherwise) |
+| `readiness` | string | `now` (idle) · `when_idle` (works, asks, runs something in the background) · `by_hand` (no conversation to resume, or started with options a resume cannot repeat) |
+| `stage` | string | `offered` · `waiting` (asked to restart, until it is idle) · `waiting_for_prompt` (held back by text in Claude's prompt) · `restarting` |
+
+`agent.restart` ends each agent that can resume its conversation with a signal, waits until its
+shell is back at the prompt and types the resume line (`claude --resume <id>`,
+`gemini --resume <id>`, …) with Claude's options, so it starts on the new version. A terminal goes
+once it was idle for five seconds, at most four at a time. Returns the terminals newly asked:
+`{"restarting": [id, …], "when_idle": [id, …]}`, or `{"cancelled": [id, …]}` with `cancel`. An `id`
+that is unknown, not out of date or `by_hand` is an error. While a terminal restarts,
+`session.prompt` answers with an error: the text would run in the shell.
 
 ### todo.list, todo.add, todo.update, todo.remove
 
