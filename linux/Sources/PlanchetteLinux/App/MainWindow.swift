@@ -413,7 +413,7 @@ final class MainWindow {
                     self.appState.update(id) { $0.customTitle = name.isEmpty ? nil : name }
                 }
             }),
-            (L10n.t(.markReady), { [weak self] in self?.appState.update(id) { $0.state = .free } }),
+            (L10n.t(.markReady), { [weak self] in self?.appState.markReady(id) }),
             (L10n.t(.close), { [weak self] in
                 guard let self, let session = self.appState.sessions[id] else { return }
                 TabCloser.confirmAndClose([id], title: L10n.t(.closeTabAlertTitle, self.appState.tabName(for: session)), appState: self.appState)

@@ -15,6 +15,14 @@ enum TagList {
     /// A tag is a label, not a sentence.
     static let maxLength = 24
 
+    /// Whether a hook event takes a terminal's tags along. A tag is about the work in the
+    /// terminal, and after a `/clear` the next prompt starts something new. An agent that only
+    /// ended (quit, crashed, put to sleep) may be resumed, and a resumed or compacted
+    /// conversation is still the same work.
+    static func goWith(hookEvent: String, source: String?) -> Bool {
+        hookEvent == "SessionStart" && source == "clear"
+    }
+
     /// A tag as it is stored: one line, lowercase, single spaces — what "New tag…"
     /// has always done — and at most `maxLength` characters. Nil when nothing is left.
     static func normalized(_ name: String) -> String? {

@@ -72,7 +72,7 @@ struct TagMenu: View {
             Button(L10n.t(.newTag)) { promptNewTag() }
             if !session.tags.isEmpty {
                 Button(L10n.t(.removeAllTags)) {
-                    appState.update(session.id) { $0.tags = [] }
+                    appState.clearTags(of: session.id)
                 }
             }
         }

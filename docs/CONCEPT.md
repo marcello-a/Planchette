@@ -124,6 +124,8 @@ group says *where* a session belongs, a tag says *what should happen to it*.
   `review`, `blocked`, `wip`), extended by every tag already in use.
 - **UI:** a "Tags" context menu on a session (sidebar + tab); tags show as small chips in the
   sidebar, the tab and the quick switcher.
+- **End:** "Mark as done" (on a terminal or its project) and a `/clear` take the tags off: they
+  were about the work that is over. Snoozing, parking a project and quitting the agent keep them.
 - **Search:** the quick switcher matches tags — `test` finds everything tagged "to test".
 - **Workflow anchor:** "to test" is the handover point human↔agent: the agent is done → tag the
   session → later work through all `to test` sessions one by one.

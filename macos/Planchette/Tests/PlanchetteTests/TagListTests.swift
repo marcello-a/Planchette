@@ -2,6 +2,18 @@ import XCTest
 @testable import Planchette
 
 final class TagListTests: XCTestCase {
+    // MARK: When a terminal loses its tags
+
+    func testOnlyAClearTakesTheTagsAlong() {
+        XCTAssertTrue(TagList.goWith(hookEvent: "SessionStart", source: "clear"))
+        for source in ["startup", "resume", "compact", "fork", nil] {
+            XCTAssertFalse(TagList.goWith(hookEvent: "SessionStart", source: source), source ?? "nil")
+        }
+        for event in ["SessionEnd", "Stop", "UserPromptSubmit"] {
+            XCTAssertFalse(TagList.goWith(hookEvent: event, source: "clear"), event)
+        }
+    }
+
     // MARK: A name, as stored
 
     func testANameIsStoredTrimmedLowercaseOnOneLine() {
