@@ -15,7 +15,8 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
   lists them with the versions and restarts them all, each in its conversation and with the options
   it was started with. A terminal that works, asks or runs something in the background restarts
   as soon as it is idle, and a half-written prompt in Claude Code holds its restart back. In the
-  control API: `planchette agent updates` and `planchette agent restart`.
+  control API: `planchette agent updates` and `planchette agent restart`. A tip shows it once, when
+  you open a terminal whose agent runs an old version.
 - **A tip for ⌘⇧K.** When you open a question by hand after it waited for you, Planchette shows
   once that ⌘⇧K takes you straight to the terminal that asks, from wherever you are.
 - **`todo.*` in the control API:** `planchette todo list|add|update|remove` reads and edits the

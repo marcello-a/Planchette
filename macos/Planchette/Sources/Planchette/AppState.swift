@@ -2534,6 +2534,9 @@ final class AppState: ObservableObject {
                 offerHint(.jumpToWaiting)
             }
         }
+        // Opened by hand, and its agent runs an old version: the button that restarts them all is
+        // in the toolbar now.
+        if byHand, outdatedAgents[session.id] != nil, agentUpdateCount > 0 { offerHint(.agentUpdate) }
         markSeen(session.id)
         wakeClaude(session.id)
         if let window = windowContaining(groupID: session.groupID) {
@@ -2545,10 +2548,10 @@ final class AppState: ObservableObject {
     }
 
     /// Jump to a project: its window, its group, its active (or first) tab.
-    func select(group: SessionGroup) {
+    func select(group: SessionGroup, byHand: Bool = false) {
         if let id = group.activeSessionID ?? group.sessionIDs.first,
            let session = sessions[id] {
-            select(session: session)
+            select(session: session, byHand: byHand)
         } else if let window = windowContaining(groupID: group.id) {
             updateWindow(window.id) { $0.selectGroup(group.id) }
             WindowRegistry.shared.raise(window.id)
@@ -2563,7 +2566,7 @@ final class AppState: ObservableObject {
         if WindowModel.opensOverview(terminalCount: terminals.count) {
             updateWindow(windowID) { $0.showProjectOverview(group.id) }
         } else if let only = terminals.first {
-            select(session: only)
+            select(session: only, byHand: true)
         }
     }
 
@@ -2753,6 +2756,8 @@ final class AppState: ObservableObject {
     @Published private(set) var pendingRestarts: Set<UUID> = []
     /// The pending ones held back by text in Claude's prompt.
     @Published private(set) var restartsHeldByPrompt: Set<UUID> = []
+    /// The window whose list of out-of-date agents is open (`AgentUpdateToolbarButton`).
+    @Published var agentUpdatesShownIn: UUID?
     /// Restarts under way, by terminal (`driveRestarts`).
     private var agentRestarts: [UUID: AgentRestart] = [:] {
         didSet {
@@ -2846,6 +2851,17 @@ final class AppState: ObservableObject {
             guard let session = sessions[id], agentRestarts[id] == nil else { return false }
             return !isMuted(session) && restartReadiness(session) != .byHand
         }.count
+    }
+
+    /// Open the list from the hint's card. A moment later: both are popovers of one button, and
+    /// one that opens while the other closes is dropped.
+    func showAgentUpdates() {
+        let windowID = WindowRegistry.shared.keyWindowID() ?? windows.first?.id
+        completeHint(.agentUpdate)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(0.5))
+            self?.agentUpdatesShownIn = windowID
+        }
     }
 
     /// Whether a terminal's agent can be restarted now (`AgentUpdateRules.readiness`). What its

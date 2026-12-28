@@ -49,6 +49,10 @@ struct FeatureHintContent {
                     state.completeHint(.jumpToWaiting)
                 }
             }
+        case .agentUpdate:
+            return FeatureHintContent(title: .agentUpdateHintTitle, body: .agentUpdateHintBody, action: .agentUpdateHintTry) { state in
+                state.showAgentUpdates()
+            }
         }
     }
 }

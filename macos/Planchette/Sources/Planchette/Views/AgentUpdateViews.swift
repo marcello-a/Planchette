@@ -6,12 +6,12 @@ import SwiftUI
 /// icon.
 struct AgentUpdateToolbarButton: View {
     @EnvironmentObject var appState: AppState
-    @Binding var shown: Bool
+    let windowID: UUID
 
     var body: some View {
         let count = appState.agentUpdateCount
         Button {
-            shown.toggle()
+            appState.agentUpdatesShownIn = appState.agentUpdatesShownIn == windowID ? nil : windowID
         } label: {
             Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
                 .foregroundStyle(Color.accentColor)
@@ -29,7 +29,14 @@ struct AgentUpdateToolbarButton: View {
         .help(L10n.t(.agentUpdateButtonHelp))
         .accessibilityLabel(L10n.t(.agentUpdateTitle))
         .accessibilityValue("\(count)")
-        .popover(isPresented: $shown, arrowEdge: .bottom) {
+        .featureHint(.agentUpdate)
+        .popover(isPresented: Binding(
+            get: { appState.agentUpdatesShownIn == windowID },
+            set: { shown in
+                if shown { appState.agentUpdatesShownIn = windowID }
+                else if appState.agentUpdatesShownIn == windowID { appState.agentUpdatesShownIn = nil }
+            }), arrowEdge: .bottom
+        ) {
             AgentUpdatePopover()
                 .environmentObject(appState)
         }
@@ -54,7 +61,7 @@ struct AgentUpdatePopover: View {
             ScrollView {
                 list(byKind)
             }
-            .frame(height: min(320, CGFloat(entries.count) * 24 + CGFloat(byKind.count) * 30))
+            .frame(height: min(320, CGFloat(entries.count) * 21 + CGFloat(byKind.count) * 26))
             Text(L10n.t(.agentUpdateHelp))
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -73,7 +80,10 @@ struct AgentUpdatePopover: View {
         .padding(14)
         .frame(width: 360)
         // The list is a snapshot of the last sweep, up to three minutes old: look again now.
-        .onAppear { appState.checkAgentUpdates(force: true) }
+        .onAppear {
+            appState.checkAgentUpdates(force: true)
+            appState.completeHint(.agentUpdate)     // used: it needs no introduction any more
+        }
     }
 
     private func list(_ byKind: [(key: AgentKind, value: [AgentUpdateEntry])]) -> some View {
