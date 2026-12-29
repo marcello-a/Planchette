@@ -8,6 +8,8 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 
 ## [Unreleased]
 
+## [0.2.61] — 2026-12-29
+
 ### Added
 - **Next active terminal, ⌘⇧,** goes through the terminals that work, ask or failed, in the order of
   the project panel and through every window.
