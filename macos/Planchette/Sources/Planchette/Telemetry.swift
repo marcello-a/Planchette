@@ -145,6 +145,8 @@ enum TelemetryFeature: String, CaseIterable, Codable {
     // Navigation
     case quickSwitcher = "quick_switcher"
     case jumpToWaiting = "jump_to_waiting"
+    case jumpToActive = "jump_to_active"
+    case jumpBack = "jump_back"
     case findInTerminal = "find_in_terminal"
     case folderOverview = "folder_overview"
     // Notepad

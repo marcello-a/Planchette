@@ -6,10 +6,15 @@
 # when nobody touched the keyboard or the mouse for 60 s.
 #
 # Refuses to start while a microphone is in use: the test windows would open over a call, and
-# over a shared screen.
+# over a shared screen. Refuses on a locked screen too.
 HERE=${0:A:h}
 if pmset -g assertions | grep -q "audio-in"; then
   echo "a microphone is in use (a call?): not opening windows now" >&2; exit 75
+fi
+# A locked screen keeps every window behind the login window, and a key press meant for the test
+# would go to the password field.
+if ioreg -n Root -d1 -a | grep -A1 CGSSessionScreenIsLocked | grep -q "<true/>"; then
+  echo "the screen is locked: not opening windows now" >&2; exit 75
 fi
 DISPLAYS=$(python3 -I "$HERE/perf_common.py" tool displays)
 secs=$1; shift

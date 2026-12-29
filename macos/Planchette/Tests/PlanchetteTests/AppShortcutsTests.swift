@@ -45,6 +45,10 @@ final class AppShortcutsTests: XCTestCase {
         XCTAssertEqual(book.refusal(of: KeyCombo("y", [.option, .shift]), for: .notepad, search: .default), .needsCommand)
         XCTAssertEqual(book.refusal(of: KeyCombo("1", [.command, .shift]), for: .notepad, search: .default), .shiftNeedsLetter)
         XCTAssertNil(book.refusal(of: KeyCombo("left", [.command, .shift]), for: .previousTab, search: .default))
+        // The jump keys: the three marks that keep their key under ⇧, so a changed one can go back.
+        for action in [ShortcutAction.jumpToWaiting, .jumpToActive, .jumpBack] {
+            XCTAssertNil(book.refusal(of: action.defaultCombo, for: action, search: .default), action.rawValue)
+        }
         XCTAssertEqual(book.refusal(of: KeyCombo("c", [.command]), for: .notepad, search: .default), .reserved)
         XCTAssertEqual(book.refusal(of: KeyCombo("3", [.command]), for: .notepad, search: .default), .reserved, "⌘3 is tab 3")
         XCTAssertEqual(book.refusal(of: KeyCombo("3", [.command, .option]), for: .notepad, search: .default), .reserved)

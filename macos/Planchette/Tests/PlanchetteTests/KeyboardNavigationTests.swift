@@ -20,6 +20,63 @@ final class KeyboardNavigationTests: XCTestCase {
         XCTAssertEqual(KeyboardNavigation.step(from: nil, by: -1, count: 3), 2)
         XCTAssertNil(KeyboardNavigation.step(from: nil, by: 1, count: 0))
     }
+
+    func testNextSkipsWhatDoesNotMatchAndWraps() {
+        let order = [1, 2, 3, 4], even = { (n: Int) in n % 2 == 0 }
+        XCTAssertEqual(KeyboardNavigation.next(after: 1, in: order, where: even), 2)
+        XCTAssertEqual(KeyboardNavigation.next(after: 2, in: order, where: even), 4)
+        XCTAssertEqual(KeyboardNavigation.next(after: 4, in: order, where: even), 2, "wraps")
+        XCTAssertEqual(KeyboardNavigation.next(after: 9, in: order, where: even), 2, "not in the order")
+        XCTAssertEqual(KeyboardNavigation.next(after: nil, in: order, where: even), 2)
+        XCTAssertEqual(KeyboardNavigation.next(after: 3, in: order, where: { $0 == 3 }), 3, "itself, last")
+        XCTAssertNil(KeyboardNavigation.next(after: 1, in: order, where: { $0 > 4 }))
+        XCTAssertNil(KeyboardNavigation.next(after: nil, in: [Int](), where: even))
+    }
+}
+
+final class TerminalTrailTests: XCTestCase {
+    private let a = UUID(), b = UUID(), c = UUID()
+
+    private func trail(_ ids: UUID...) -> TerminalTrail {
+        var trail = TerminalTrail()
+        ids.forEach { trail.visit($0) }
+        return trail
+    }
+
+    func testBackAndForwardAgain() {
+        var trail = trail(a, b, c)
+        XCTAssertNil(trail.forward { _ in true }, "at the end")
+        XCTAssertEqual(trail.back { _ in true }, b)
+        trail.visit(b)   // its terminal comes to the front
+        XCTAssertEqual(trail.back { _ in true }, a)
+        XCTAssertNil(trail.back { _ in true })
+        XCTAssertEqual(trail.current, a)
+        XCTAssertEqual(trail.forward { _ in true }, b)
+        XCTAssertEqual(trail.forward { _ in true }, c)
+        XCTAssertNil(trail.forward { _ in true })
+    }
+
+    func testGoingSomewhereNewEndsTheWayForward() {
+        var trail = trail(a, b)
+        XCTAssertEqual(trail.back { _ in true }, a)
+        trail.visit(c)
+        XCTAssertNil(trail.forward { _ in true })
+        XCTAssertEqual(trail.back { _ in true }, a)
+    }
+
+    func testAClosedTerminalIsSkippedAndNeverLeadsNowhere() {
+        var trail = trail(a, b, a, b, c)
+        XCTAssertEqual(trail.back { $0 != self.b }, a)
+        XCTAssertNil(trail.back { $0 != self.b }, "a, then the closed b, then a again: no step")
+    }
+
+    func testTheTrailIsBounded() {
+        var trail = TerminalTrail()
+        for _ in 0..<200 { trail.visit(UUID()) }
+        var steps = 0
+        while trail.back(exists: { _ in true }) != nil { steps += 1 }
+        XCTAssertEqual(steps, TerminalTrail.limit)
+    }
 }
 
 final class ReopenTerminalTests: XCTestCase {

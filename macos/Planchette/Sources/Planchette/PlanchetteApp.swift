@@ -837,6 +837,10 @@ struct TerminalMenuItems: View {
             .shortcut(.quickSwitcher, keys)
         Button(L10n.t(.jumpToWaiting)) { appState.jumpToNextWaiting() }
             .shortcut(.jumpToWaiting, keys)
+        Button(L10n.t(.jumpToActive)) { appState.jumpToNextActive() }
+            .shortcut(.jumpToActive, keys)
+        Button(L10n.t(.jumpBack)) { appState.jumpBack() }
+            .shortcut(.jumpBack, keys)
         Divider()
         // One item per action: ⌃Tab and ⌃⇧Tab are keys of their own (`TabCycleKeys`).
         // Arrows, not [ and ]: on a German keyboard [ is ⌥5.

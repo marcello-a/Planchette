@@ -91,7 +91,7 @@
       "featureList": [
         "Five live states per terminal: running, waiting, error, done, free",
         "States read from the agents' own hooks, with a screen fallback",
-        "A panel of the terminals with news, by project; ⌘⇧K jumps to the most urgent waiting one",
+        "A panel of the terminals with news, by project; ⌘⇧. jumps to the most urgent waiting one",
         "Desktop notifications that open the terminal",
         "The workspace comes back after a quit, an update or a crash",
         "Durable terminals with tmux: agents keep running while the app is closed",
@@ -117,10 +117,10 @@
       "@type": "VideoObject",
       "@id": "{{SITE_URL}}#video-hero",
       "name": "Planchette: every project, every terminal, one window",
-      "description": "Six projects in one window. ios-app finishes and turns green; web-app asks for permission and turns blue; ⌘⇧K jumps to it; the answer sends it back to work.",
+      "description": "Six projects in one window. ios-app finishes and turns green; web-app asks for permission and turns blue; ⌘⇧. jumps to it; the answer sends it back to work; ⌘⇧, goes on to the next active terminal and ⌘⇧- back.",
       "thumbnailUrl": "{{SITE_URL}}media/hero.jpg",
       "contentUrl": "{{SITE_URL}}media/hero.mp4",
-      "duration": "PT13.5S",
+      "duration": "PT19.3S",
       "uploadDate": "{{MEDIA_DATE}}",
       "isFamilyFriendly": true
     },
@@ -164,7 +164,7 @@
         { "@type": "Question", "name": "What is Planchette?",
           "acceptedAnswer": { "@type": "Answer", "text": "Planchette is a free, open-source macOS terminal built on Ghostty for running many AI coding agents at once, such as Claude Code, Codex and Gemini CLI. Every terminal shows whether its agent is running, waiting for you, failed, done or free, and the whole workspace comes back after a quit, an update or a crash." } },
         { "@type": "Question", "name": "How do I run several Claude Code sessions at once and know which one needs me?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Open one terminal per session in Planchette. Each terminal shows the state of its agent, read from Claude Code's own hooks. The panel on the right lists the terminals with news for you — a question, an error, a finished turn — by project, and ⌘⇧K jumps to the most urgent one that waits. A desktop notification opens the terminal that needs you." } },
+          "acceptedAnswer": { "@type": "Answer", "text": "Open one terminal per session in Planchette. Each terminal shows the state of its agent, read from Claude Code's own hooks. The panel on the right lists the terminals with news for you — a question, an error, a finished turn — by project, and ⌘⇧. jumps to the most urgent one that waits. A desktop notification opens the terminal that needs you." } },
         { "@type": "Question", "name": "macOS says it \"could not verify Planchette is free of malware\". Why?",
           "acceptedAnswer": { "@type": "Answer", "text": "The app is ad-hoc signed, not notarized by Apple, which needs a paid developer account. The install script clears the warning for you. If you used the DMG, run: xattr -dr com.apple.quarantine /Applications/Planchette.app. Or open System Settings → Privacy & Security and click Open Anyway after the first blocked launch." } },
         { "@type": "Question", "name": "Can I install Planchette with Homebrew?",
@@ -243,11 +243,11 @@
   <div class="wrap">
     <h2 id="look">Every project, every terminal, one window.</h2>
     <p class="lede">Terminals sit in projects, projects in folders. The panel on the right lists the
-      terminals with news for you — a question, an error, a finished turn — by project. ⌘⇧K jumps to
-      the most urgent one that waits.</p>
+      terminals with news for you — a question, an error, a finished turn — by project. ⌘⇧. jumps to
+      the most urgent one that waits, ⌘⇧, goes to the next active one, and ⌘⇧- takes you back.</p>
     <figure class="shot">
       <video class="clip" muted loop playsinline preload="none" poster="media/hero.jpg"
-             width="1920" height="1200" aria-label="Six projects in one window. ios-app finishes and turns green; web-app asks for permission and turns blue; ⌘⇧K jumps to it; the answer sends it back to work.">
+             width="1920" height="1200" aria-label="Six projects in one window. ios-app finishes and turns green; web-app asks for permission and turns blue; ⌘⇧. jumps to it; the answer sends it back to work; ⌘⇧, goes on to the next active terminal and ⌘⇧- back.">
         <source src="media/hero.av1.mp4" type='video/mp4; codecs="av01.0.08M.08"'>
         <source src="media/hero.mp4" type="video/mp4">
       </video>
@@ -412,7 +412,7 @@
       <summary>How do I run several Claude Code sessions at once and know which one needs me?</summary>
       <div><p>Open one terminal per session in Planchette. Each terminal shows the state of its agent,
         read from Claude Code's own hooks. The panel on the right lists the terminals with news for you
-        — a question, an error, a finished turn — by project, and ⌘⇧K jumps to the most urgent one that
+        — a question, an error, a finished turn — by project, and ⌘⇧. jumps to the most urgent one that
         waits. A desktop notification opens the terminal that needs you.</p></div>
     </details>
     <details>

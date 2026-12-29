@@ -85,7 +85,7 @@ struct KeyCombo: Hashable {
 enum ShortcutAction: String, CaseIterable, Identifiable {
     case newProject, newWindow, closeTerminal, closeWindow
     case addTerminal, reopenClosedTerminal, splitRight, splitDown, notepad, newWorktree
-    case quickSwitcher, jumpToWaiting, previousTab, nextTab, previousProject, nextProject
+    case quickSwitcher, jumpToWaiting, jumpToActive, jumpBack, previousTab, nextTab, previousProject, nextProject
     case find, findNext, findPrevious
     case projectPanel, notificationsPanel, reviewsPanel, todos, jira
 
@@ -112,7 +112,8 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         switch self {
         case .newProject, .newWindow, .closeTerminal, .closeWindow: .windows
         case .addTerminal, .reopenClosedTerminal, .splitRight, .splitDown, .notepad, .newWorktree: .terminals
-        case .quickSwitcher, .jumpToWaiting, .previousTab, .nextTab, .previousProject, .nextProject: .navigation
+        case .quickSwitcher, .jumpToWaiting, .jumpToActive, .jumpBack,
+             .previousTab, .nextTab, .previousProject, .nextProject: .navigation
         case .find, .findNext, .findPrevious: .find
         case .projectPanel, .notificationsPanel, .reviewsPanel, .todos, .jira: .panels
         }
@@ -133,6 +134,8 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         case .newWorktree: .newWorktree
         case .quickSwitcher: .quickSwitcher
         case .jumpToWaiting: .jumpToWaiting
+        case .jumpToActive: .jumpToActive
+        case .jumpBack: .jumpBack
         case .previousTab: .previousTab
         case .nextTab: .nextTab
         case .previousProject: .previousProject
@@ -162,7 +165,10 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         case .notepad: KeyCombo("j", [.command])
         case .newWorktree: KeyCombo("t", [.command, .shift])
         case .quickSwitcher: KeyCombo("k", [.command])
-        case .jumpToWaiting: KeyCombo("k", [.command, .shift])
+        // Three keys side by side: next one that asks, next one that is active, back.
+        case .jumpToWaiting: KeyCombo(".", [.command, .shift])
+        case .jumpToActive: KeyCombo(",", [.command, .shift])
+        case .jumpBack: KeyCombo("-", [.command, .shift])
         case .previousTab: KeyCombo("left", [.command, .option])
         case .nextTab: KeyCombo("right", [.command, .option])
         case .previousProject: KeyCombo("up", [.command, .option])
@@ -222,7 +228,7 @@ struct ShortcutBook: Equatable {
         /// No ⌘ in it.
         case needsCommand
         /// ⇧ with a key that is not a letter or an arrow: ⇧1 is `!` on one keyboard and `+` on
-        /// another, and the menu matches the character.
+        /// another, and the menu matches the character. Not `. , -` (`shiftablePunctuation`).
         case shiftNeedsLetter
         /// macOS's, the terminal's or a fixed key of the app.
         case reserved
@@ -234,7 +240,8 @@ struct ShortcutBook: Equatable {
 
     func refusal(of combo: KeyCombo, for action: ShortcutAction, search: SearchShortcut) -> Refusal? {
         guard combo.modifiers.contains(.command) else { return .needsCommand }
-        if combo.modifiers.contains(.shift), !combo.isArrow, !(combo.key.first?.isLetter ?? false) {
+        if combo.modifiers.contains(.shift), !combo.isArrow, !(combo.key.first?.isLetter ?? false),
+           !Self.shiftablePunctuation.contains(combo.key) {
             return .shiftNeedsLetter
         }
         if Self.isReserved(combo) { return .reserved }
@@ -242,6 +249,10 @@ struct ShortcutBook: Equatable {
         if let chord = combo.asSearchChord, chord == search { return .search }
         return nil
     }
+
+    /// Typed without ⇧ on the common keyboards, and AppKit finds their menu item with ⇧ held, whatever
+    /// ⇧ makes of them (`:` or `>`): measured with real key events on a German layout.
+    static let shiftablePunctuation: Set<String> = [".", ",", "-"]
 
     /// Keys that are not the menus' to give: quitting, hiding, the edit commands, Settings, the
     /// terminal's font size, the numbered tabs and projects.

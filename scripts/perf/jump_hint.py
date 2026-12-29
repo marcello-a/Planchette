@@ -1,4 +1,4 @@
-"""Records `hints/jump.gif`, the picture of the ⌘⇧K hint (FeatureHint.jumpToWaiting).
+"""Records `hints/jump.gif`, the picture of the ⌘⇧. hint (FeatureHint.jumpToWaiting).
 
 usage: jump_hint.py <binary> <scratch-folder>          (run through with_displays.sh)
        HINT_GIF_OUT=hints/jump.gif writes the GIF; without it only the frames are taken.
@@ -6,7 +6,7 @@ usage: jump_hint.py <binary> <scratch-folder>          (run through with_display
 Not a check: a picture. It reuses media.py's made-up workspace (nothing of yours is in it): an
 ISOLATED instance (PLANCHETTE_STATE_DIR) whose agents are small zsh scripts and whose states come
 from hook events sent through the instance's own socket. You are in `infra`; `web-app`, another
-project, asks; ⌘⇧K is pressed (a real key press, sent only while the instance is in front) and
+project, asks; ⌘⇧. is pressed (a real key press, sent only while the instance is in front) and
 `web-app` comes to the front with its question. Three window shots, captioned like jira.gif.
 
 Do not use the machine while it runs (about half a minute): it waits until nobody touched the
@@ -29,7 +29,7 @@ STEPS = [
     # (frame, caption, seconds)
     ("working", "Your agents work in other projects", 1.6),
     ("asks", "One of them asks you something", 2.0),
-    ("jump", "⌘⇧K takes you straight there", 2.8),
+    ("jump", "⌘⇧. takes you straight there", 2.8),
 ]
 
 FONT = "/System/Library/Fonts/SFNS.ttf"
@@ -111,25 +111,25 @@ def record(exe, root, shots_dir):
         if not web_group:
             raise SystemExit("session.get reports no project for web-app")
         if selected_group(inst) == web_group:
-            raise SystemExit("web-app is already the selected project before ⌘⇧K: the picture would show no jump")
+            raise SystemExit("web-app is already the selected project before ⌘⇧.: the picture would show no jump")
 
         # A key press goes to the app in front: never send it to somebody else's.
         if media.frontmost_pid() != inst.app.pid:
             inst.front(settle=1.2)
             if media.frontmost_pid() != inst.app.pid:
-                raise SystemExit("the instance is not in front: not pressing ⌘⇧K into another app")
+                raise SystemExit("the instance is not in front: not pressing ⌘⇧. into another app")
         # inst.key ignores the tool's exit code: press it here and check it.
-        pressed = subprocess.run([media.tool("inputs"), "key", "k", "cmd", "shift"], env=inst.env,
+        pressed = subprocess.run([media.tool("inputs"), "key", ".", "cmd", "shift"], env=inst.env,
                                  capture_output=True, text=True)
         if pressed.returncode != 0:
-            raise SystemExit(f"the key press ⌘⇧K failed ({pressed.returncode}): {pressed.stderr.strip()}")
+            raise SystemExit(f"the key press ⌘⇧. failed ({pressed.returncode}): {pressed.stderr.strip()}")
         # The jump marks the terminal seen (control API) and selects its project (saved workspace).
         if not wait_for(lambda: selected_group(inst) == web_group, 12):
-            raise SystemExit(f"⌘⇧K did not select web-app (the window shows {selected_group(inst)}, "
+            raise SystemExit(f"⌘⇧. did not select web-app (the window shows {selected_group(inst)}, "
                              f"web-app is {web_group}): does this terminal have Accessibility?")
         after = session(inst, "web-app")
         if after.get("state") != "waiting" or not after.get("seen"):
-            raise SystemExit(f"web-app after ⌘⇧K: state {after.get('state')!r}, seen {after.get('seen')!r} "
+            raise SystemExit(f"web-app after ⌘⇧.: state {after.get('state')!r}, seen {after.get('seen')!r} "
                              "(expected waiting and seen)")
         time.sleep(1.0)
         shoot(inst, shots_dir, "jump")
