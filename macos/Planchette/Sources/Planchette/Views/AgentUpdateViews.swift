@@ -10,25 +10,32 @@ struct AgentUpdateToolbarButton: View {
 
     var body: some View {
         let count = appState.agentUpdateCount
-        Button {
-            appState.agentUpdatesShownIn = appState.agentUpdatesShownIn == windowID ? nil : windowID
-        } label: {
+        // A toggle like the icons beside it, pressed while its list is open.
+        Toggle(isOn: Binding(
+            get: { appState.agentUpdatesShownIn == windowID },
+            set: { _ in appState.agentUpdatesShownIn = appState.agentUpdatesShownIn == windowID ? nil : windowID }
+        )) {
             Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
                 .foregroundStyle(Color.accentColor)
-                .overlay(alignment: .topTrailing) {
-                    if count > 0 {
-                        Text("\(count)")
-                            .font(.system(size: 8, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 3)
-                            .background(Capsule().fill(Color.accentColor))
-                            .offset(x: 6, y: -5)
-                    }
-                }
         }
+        .toggleStyle(.button)
         .help(L10n.t(.agentUpdateButtonHelp))
         .accessibilityLabel(L10n.t(.agentUpdateTitle))
         .accessibilityValue("\(count)")
+        // Over the button, not in its label: a text in the label of a toolbar button makes macOS
+        // draw a frame around the button.
+        .overlay {
+            if count > 0 {
+                Text("\(count)")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 3)
+                    .background(Capsule().fill(Color.accentColor))
+                    .offset(x: 11, y: -10)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .featureHint(.agentUpdate)
         .popover(isPresented: Binding(
             get: { appState.agentUpdatesShownIn == windowID },

@@ -512,7 +512,7 @@ final class AppState: ObservableObject {
             && now.timeIntervalSince(since) >= escalationThreshold
     }
 
-    /// Whether opening this terminal offers the ⌘⇧K hint: a question, still unread, that waited
+    /// Whether opening this terminal offers the ⌘⇧. hint: a question, still unread, that waited
     /// long enough that the user was elsewhere and found it by hand. Pure, unit-tested.
     nonisolated static func jumpHintDue(state: AttentionState, seen: Bool, waited: TimeInterval) -> Bool {
         state == .waiting && !seen && waited >= jumpHintAfter
@@ -2425,6 +2425,7 @@ final class AppState: ObservableObject {
     func focusPane(_ id: UUID) {
         guard let session = sessions[id] else { return }
         rememberFocus(id, in: session.groupID)
+        trail.visit(id)
         updateGroup(session.groupID) { $0.activeSessionID = id }
     }
 
@@ -2524,13 +2525,13 @@ final class AppState: ObservableObject {
     }
 
     /// Brings a terminal to the front. `byHand`: the user picked it in the sidebar, a tab, the
-    /// panel or an overview — not a banner click, ⌘⇧K, the control API or code.
+    /// panel or an overview — not a banner click, ⌘⇧., the control API or code.
     func select(session: TerminalSession, byHand: Bool = false) {
         // A question raised while you looked elsewhere, opened now: how long it waited for you.
         if let current = sessions[session.id], current.state == .waiting, !current.seen {
             let waited = Date().timeIntervalSince(current.stateSince)
             Telemetry.count(Telemetry.waitAnswered(after: waited))
-            // Found by hand after a while: the moment ⌘⇧K would have saved the search.
+            // Found by hand after a while: the moment ⌘⇧. would have saved the search.
             if byHand, Self.jumpHintDue(state: current.state, seen: current.seen, waited: waited) {
                 offerHint(.jumpToWaiting)
             }
@@ -2539,6 +2540,9 @@ final class AppState: ObservableObject {
         // in the toolbar now.
         if byHand, outdatedAgents[session.id] != nil, agentUpdateCount > 0 { offerHint(.agentUpdate) }
         markSeen(session.id)
+        // The first step of the run: where you were is the start of the trail.
+        if trail.current == nil, let front = frontTerminalID() { trail.visit(front) }
+        trail.visit(session.id)
         wakeClaude(session.id)
         if let window = windowContaining(groupID: session.groupID) {
             updateWindow(window.id) { $0.selectGroup(session.groupID) }
@@ -3103,16 +3107,65 @@ final class AppState: ObservableObject {
         focusSession(id)
     }
 
-    /// Jump to the most urgent waiting session (⌘⇧K). `excluding`: a terminal not to jump to —
-    /// the hint's "Try it" skips the one the user has just opened.
-    func jumpToNextWaiting(excluding: UUID? = nil) {
-        guard let next = attentionQueue.first(where: { $0.id != excluding }) else { return }
+    /// The terminal the key window shows, with the keyboard or not: nil over an overview, a
+    /// folder's page or the to-do board.
+    private func frontTerminalID() -> UUID? {
+        guard let (window, group) = keyGroup(), group != nil,
+              window.selectedFolderID == nil, !window.showsProjectOverview,
+              !(todosEnabled && window.showsTodos) else { return nil }
+        return keyTerminalID()
+    }
+
+    /// The terminals you were in, for ⌘⇧- and back again.
+    private var trail = TerminalTrail()
+
+    /// Before a jump: a terminal that came to the front without `select` (⌘T, the neighbour of a
+    /// closed one) is where you are.
+    private func catchUpTrail() {
+        if let front = frontTerminalID() { trail.visit(front) }
+    }
+
+    /// Jump to the most urgent waiting session (⌘⇧.); from one that waits, to the next in the queue.
+    func jumpToNextWaiting() {
+        catchUpTrail()
+        let queue = attentionQueue.map(\.id)
+        guard let id = KeyboardNavigation.next(after: frontTerminalID(), in: queue, where: { _ in true }),
+              let next = sessions[id] else { return }
         Telemetry.count(.jumpToWaiting)
         completeHint(.jumpToWaiting)    // used: it needs no introduction any more
         select(session: next)
     }
 
-    /// How long a question waits before opening it by hand offers the ⌘⇧K hint: long enough
+    /// ⌘⇧,: after steps back, forward again; at the end of the trail, the next active terminal —
+    /// one that works, asks or failed — in the order of the project panel, wrapping around,
+    /// through every window.
+    func jumpToNextActive() {
+        catchUpTrail()
+        let front = frontTerminalID()
+        var next = trail.forward { sessions[$0] != nil }
+        if next == nil {
+            let order = windows.flatMap { projectOrder(of: $0) }.flatMap { tabs(of: $0).flatMap(\.leaves) }
+            next = KeyboardNavigation.next(after: front ?? trail.current, in: order) { id in
+                sessions[id].map { $0.state.isActive && !isMuted($0) } ?? false
+            }
+        }
+        guard let next, next != front, let session = sessions[next] else { return }
+        Telemetry.count(.jumpToActive)
+        select(session: session)
+    }
+
+    /// ⌘⇧-: the terminal you were in before, however you left it. Over an overview or the to-do
+    /// board, that is the terminal you left for it.
+    func jumpBack() {
+        catchUpTrail()
+        let left = frontTerminalID() == nil ? trail.current.flatMap { sessions[$0] } : nil
+        guard let session = left ?? trail.back(exists: { sessions[$0] != nil }).flatMap({ sessions[$0] })
+        else { return }
+        Telemetry.count(.jumpBack)
+        select(session: session)
+    }
+
+    /// How long a question waits before opening it by hand offers the ⌘⇧. hint: long enough
     /// that the user was elsewhere, not a question answered while watching it arrive.
     static let jumpHintAfter: TimeInterval = 30
 

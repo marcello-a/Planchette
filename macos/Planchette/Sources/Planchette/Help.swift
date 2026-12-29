@@ -143,7 +143,9 @@ enum Help {
             Entry(.markUnread, nil, where: .helpWhereContextMenu),
             Entry(.remindMe, .remindMeHelp, where: .helpWhereContextMenu),
             Entry(.markGroupReady, nil, where: .helpWhereContextMenu),
-            Entry(.jumpToWaiting, .jumpToWaitingHelp, shortcut: "⌘⇧K"),
+            Entry(.jumpToWaiting, .jumpToWaitingHelp, shortcut: "⌘⇧."),
+            Entry(.jumpToActive, .jumpToActiveHelp, shortcut: "⌘⇧,"),
+            Entry(.jumpBack, .jumpBackHelp, shortcut: "⌘⇧-"),
         ]),
         Section(titleKey: .reviewsPanel, entries: [
             Entry(.reviewsEnableTitle, .reviewsEnableHelp, where: .helpWhereSettingsGeneral),

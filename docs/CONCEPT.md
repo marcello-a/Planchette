@@ -80,7 +80,7 @@ Homebrew, on npm only a dead mini package (irrelevant for a native app; `@planch
   `asking` before `done`, favorites first, longest wait on top; a click jumps to the session), an
   **idle timer** ("asking for 12 min"), a **menu bar badge** ("2 questions, 1 done")
 - **Favorites:** mark a project high/normal → affects sorting, notifications, switcher
-- **Quick switcher:** `⌘K` fuzzy search (title/folder/branch), `⌘⇧K` = "next session that waits" —
+- **Quick switcher:** `⌘K` fuzzy search (title/folder/branch), `⌘⇧.` = "next session that waits" —
   order: favorite+asking → favorite+done → normal+asking → normal+done → recency
 - **Free signal:** a terminal reports itself `free` (after push+PR, after every finished process at
   the prompt)
@@ -231,7 +231,7 @@ State machine in the core, hook installer, OSC 133 evaluation, notification inbo
 menu bar badge, tab state indicators.
 
 ### Phase 3 — navigation & priority
-Favorites (high/normal), quick switcher ⌘K/⌘⇧K with priority order, free signal.
+Favorites (high/normal), quick switcher ⌘K/⌘⇧. with priority order, free signal.
 
 ### Phase 4 — persistence
 SQLite store, continuous state snapshots, scrollback dump/restore, `claude --resume` restore,
@@ -245,7 +245,7 @@ cross-session search.
 
 1. **Spike criteria** as above — hard, before building on.
 2. **Attention flow:** open 3 projects (1 favorite), let Claude work in two → the favorite asks a
-   question → the inbox shows it on top, ⌘⇧K jumps there, the badge is right.
+   question → the inbox shows it on top, ⌘⇧. jumps there, the badge is right.
 3. **Free flow:** run a `commit push pr` workflow in a session → the terminal reports `free` after
    it is back at the prompt.
 4. **Persistence:** kill the app hard → restart: layout, colors, titles, scrollback, the running

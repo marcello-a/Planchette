@@ -70,7 +70,7 @@ Worth being clear about, because most of it should not be traded away:
    the same facts from pixels. Our signal is more accurate *and* carries content theirs
    cannot: the actual question, the task line.
 2. **Attention is the product, not a status column.** Favorites, the "needs you" triage
-   block ordered errors-before-questions, the inbox, ⌘⇧K to the most urgent session,
+   block ordered errors-before-questions, the inbox, ⌘⇧. to the most urgent session,
    escalation after 10 minutes, dock badge, menu-bar badge. herdr shows state per pane;
    we route your attention across projects.
 3. **Real GUI affordances.** Cluster grids, drag-to-arrange, per-session colors and

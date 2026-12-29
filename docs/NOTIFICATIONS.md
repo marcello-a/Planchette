@@ -22,7 +22,7 @@ not in front.
 | Badges (sidebar + panel) from one color source (`AttentionState.tint`) | ✅ |
 | Waiting time ("for 12 min"), "Only active" filter | ✅ |
 | Desktop notifications (favorites only), peon-ping sounds, a click focuses | ✅ |
-| ⌘⇧K "next waiting session", quick switcher, tags | ✅ |
+| ⌘⇧. "next waiting session", quick switcher, tags | ✅ |
 | **What is a running session working on?** | ❌ only with AI assist (delayed) |
 | **What exactly does a waiting session ask?** | ⚠️ `lastMessage`, cut to 2 lines |
 | **Visible without the app window (menu bar/Dock)** | ❌ (was planned in the V1 concept) |

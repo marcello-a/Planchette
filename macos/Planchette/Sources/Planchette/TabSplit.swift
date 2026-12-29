@@ -271,4 +271,53 @@ enum KeyboardNavigation {
         guard let current else { return delta > 0 ? 0 : count - 1 }
         return ((current + delta) % count + count) % count
     }
+
+    /// The one after `current` in `order` that `matches`, wrapping around. `current` itself comes
+    /// last, and only when it matches; when it is not in the order, the search starts at the first.
+    static func next<ID: Equatable>(after current: ID?, in order: [ID], where matches: (ID) -> Bool) -> ID? {
+        let start = current.flatMap { order.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+        return (order[start...] + order[..<start]).first(where: matches)
+    }
+}
+
+/// The terminals you were in, in order, like the pages of a browser: back, and forward again until
+/// you go somewhere new. In memory only: after a restart there is no way back to tell of.
+struct TerminalTrail: Equatable {
+    private(set) var current: UUID?
+    private var past: [UUID] = []
+    private var future: [UUID] = []
+    static let limit = 64
+
+    /// You are in this terminal now. Where you already are changes nothing, so a step back or
+    /// forward does not cut the trail when its terminal comes to the front.
+    mutating func visit(_ id: UUID) {
+        guard id != current else { return }
+        if let current { past.append(current) }
+        past = past.suffix(Self.limit)
+        future = []
+        current = id
+    }
+
+    /// The terminal you were in before this one; one that was closed since is skipped.
+    mutating func back(exists: (UUID) -> Bool) -> UUID? {
+        Self.step(&current, from: &past, to: &future, exists: exists)
+    }
+
+    /// The terminal you came back from, or nil when you are at the end of the trail.
+    mutating func forward(exists: (UUID) -> Bool) -> UUID? {
+        Self.step(&current, from: &future, to: &past, exists: exists)
+    }
+
+    private static func step(
+        _ current: inout UUID?, from: inout [UUID], to: inout [UUID], exists: (UUID) -> Bool
+    ) -> UUID? {
+        while let id = from.popLast() {
+            // A closed terminal between two visits of the same one leaves no step to take.
+            guard exists(id), id != current else { continue }
+            if let current { to.append(current) }
+            current = id
+            return id
+        }
+        return nil
+    }
 }

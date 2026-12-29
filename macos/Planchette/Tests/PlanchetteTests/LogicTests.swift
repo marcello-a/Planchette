@@ -4224,7 +4224,7 @@ final class ReminderTests: XCTestCase {
         }
     }
 
-    // A question found by hand after a while offers ⌘⇧K; one answered while watching it arrive,
+    // A question found by hand after a while offers ⌘⇧.; one answered while watching it arrive,
     // one already read, or an error does not.
     @MainActor
     func testTheJumpHintFollowsAQuestionThatWaited() {

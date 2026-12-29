@@ -8,7 +8,18 @@ Existing users receive each release via the in-app updater (Install & Relaunch).
 
 ## [Unreleased]
 
+### Added
+- **Next active terminal, ⌘⇧,** goes through the terminals that work, ask or failed, in the order of
+  the project panel and through every window.
+- **Back to the previous terminal, ⌘⇧-** takes you back to where you were, however you left it: a
+  jump, a click, the search. After a step back, ⌘⇧, goes forward again.
+
 ### Changed
+- **The jump to the terminal that asks is ⌘⇧.** now, no longer ⌘⇧K, so the three jump keys sit side by
+  side. Pressed again, it goes on to the next one that waits. A key you set yourself stays, and all
+  three can be changed in *Settings → Shortcuts*.
+- **The restart button for updated agents** has no frame of its own any more: it is an icon with its
+  number, like the icons beside it.
 - **Tags go when the work is done.** "Mark as done", "Mark project as free" and a `/clear` in the
   agent now take a terminal's tags off, so the next task starts without the last one's labels.
   Snoozing a terminal, parking its project or quitting the agent keeps them.

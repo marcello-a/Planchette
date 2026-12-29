@@ -44,7 +44,7 @@ struct FeatureHintContent {
                 // the tip is as good as trying it.
                 let here = state.keyTerminalID()
                 if state.attentionQueue.contains(where: { $0.id != here }) {
-                    state.jumpToNextWaiting(excluding: here)
+                    state.jumpToNextWaiting()
                 } else {
                     state.completeHint(.jumpToWaiting)
                 }

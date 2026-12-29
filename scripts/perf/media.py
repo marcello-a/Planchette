@@ -147,18 +147,24 @@ def workspace(root, selected, durable=False):
 
 # ---- what the agents print ------------------------------------------------------------------------
 
+def pause(seconds):
+    """zsh: wait without starting a process: on a busy Mac a `sleep` can take seconds to start, and
+    the agent's timer stands still."""
+    return f"zselect -t {round(seconds * 100)}"
+
+
 def tick(label, until=None, start=8, step=1.0, color=MAGENTA):
     """zsh: a status line whose timer counts up, until a file exists (or for ever)."""
     cond = f"[ ! -e {until} ]" if until else "true"
     return (f"s={start}; while {cond}; do printf '\\r{color}✻ {label}{R} {D}(%ds){R}\\e[K' $s; "
-            f"sleep {step}; s=$((s+1)); done; printf '\\r\\e[K'")
+            f"{pause(step)}; s=$((s+1)); done; printf '\\r\\e[K'")
 
 
 def counter(label, first, last, step, until=None):
     """zsh: '<label> N of LAST' counting up every `step` seconds, then holding."""
     cond = f" && [ ! -e {until} ]" if until else ""
     return (f"n={first}; while [ $n -le {last} ]{cond}; do printf '\\r{MAGENTA}✻ {label}{R} %d of {last} specs\\e[K' $n; "
-            f"sleep {step}; n=$((n+1)); done")
+            f"{pause(step)}; n=$((n+1)); done")
 
 
 def script(path, lines):
@@ -168,7 +174,7 @@ def script(path, lines):
         # In a durable terminal, tmux keeps what `clear` wiped as scrollback, and a restore shows
         # it again: the command line that started this script, with its temporary path. Only the
         # pane's own server is asked ($TMUX), never a tmux server of the user.
-        handle.write("printf '\\e[?25l'\n"
+        handle.write("zmodload zsh/zselect\nprintf '\\e[?25l'\n"
                      "[ -n \"$TMUX\" ] && [ -n \"$TMUX_PANE\" ] && tmux clear-history -t \"$TMUX_PANE\"\n"
                      + "\n".join(lines) + "\nsleep 86400\n")
     return path
@@ -485,10 +491,13 @@ class Recording:
             self.log["scale"] = round(int(probe.stdout.strip()) / self.log["window"][0], 3)
         except ValueError:
             pass
+        self.save()
+        return self.raw
+
+    def save(self):
         self.log["marks"] = self.marks
         with open(self.raw[:-4] + ".json", "w") as handle:
             json.dump(self.log, handle, indent=1)
-        return self.raw
 
 
 def begin(inst, raw):
@@ -506,7 +515,8 @@ def begin(inst, raw):
 # ---- the clips -------------------------------------------------------------------------------------
 
 def hero(exe, root, raw):
-    """ios-app finishes; web-app asks; ⌘⇧K jumps there; Return answers; it works again."""
+    """ios-app finishes; web-app asks; ⌘⇧. jumps there; Return answers; it works again. ⌘⇧, goes on
+    to the next active one (api, whose tests fail), ⌘⇧- back to web-app."""
     inst = Instance(exe, root, selected="infra", args=("-inboxShown", "YES")).launch()
     try:
         d = inst.dirs["web-app"][1]
@@ -526,19 +536,32 @@ def hero(exe, root, raw):
         rec.mark("done")
         rec.at(5.5)
         open(go_ask, "w").close()
+        # The question first, then its event, as an agent does it: over a screen that still shows
+        # the working line the app takes the question for answered.
+        rec.at(6.6)
         inst.hook("web-app", "Notification", message="Claude needs your permission to use Bash")
         rec.mark("ask")
-        time.sleep(0.6)
-        rec.rects("panel")
-        rec.at(8.0)
-        inst.key("k", "cmd", "shift")
+        rec.at(9.0)
+        inst.key(".", "cmd", "shift")
         rec.mark("jump")
-        rec.at(10.5)
+        rec.at(11.5)
         inst.key("return")
         inst.hook("web-app", "PreToolUse", tool_name="Bash", tool_input={"command": "npm run e2e"})
         rec.mark("answer")
-        rec.at(14.0)
-        return rec.stop()
+        rec.at(14.6)
+        inst.key(",", "cmd", "shift")
+        rec.mark("next")
+        rec.at(17.2)
+        inst.key("-", "cmd", "shift")
+        rec.mark("back")
+        rec.at(19.8)
+        # A key or an event that came late: the camera would show a beat that is not there.
+        plan = {"done": 3.0, "ask": 6.6, "jump": 9.0, "answer": 11.5, "next": 14.6, "back": 17.2}
+        late = {name: at for name, at in rec.marks.items() if name in plan and at - plan[name] > 0.7}
+        path = rec.stop()
+        if late:
+            raise SystemExit(f"the Mac was too busy, record it again: {late} (planned {plan})")
+        return path
     finally:
         inst.kill()
 
@@ -642,13 +665,14 @@ def restore(exe, root, raw):
         rec = Recording(inst, base + "-b.mov", {"window": [w["w"], w["h"]], "scale": 2, "rects": {}})
         rec.mark("start")
         inst.front(settle=0.2)
-        time.sleep(1.0)
+        rec.at(5.0)
+        rec.stop()
+        # Only now: reading the layout takes seconds on a busy Mac, and the clip would run on.
         rec.rects()
         mask = inst.mask(base + "-b-mask.png")
         if mask:
             rec.log["mask"] = os.path.basename(mask)
-        rec.at(5.0)
-        rec.stop()
+        rec.save()
         return base + "-b.mov"
     finally:
         inst.kill()
